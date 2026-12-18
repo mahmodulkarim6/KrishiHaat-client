@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ImageUploadButton } from "@/components/image-upload-button";
 import { PageHeader, Panel } from "@/components/dashboard/ui";
 import { useAsyncData, useDashboardUser } from "@/components/dashboard/use-dashboard";
 import { Button } from "@/components/ui/button";
@@ -551,7 +552,7 @@ export default function AddBatchPage() {
             <div className="mt-4 space-y-1.5">
               <Label htmlFor="batch-image">Cover image URL</Label>
               <div className="flex gap-2">
-                <div className="relative flex-1">
+                <div className="relative min-w-0 flex-1">
                   <ImageIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="batch-image"
@@ -564,13 +565,20 @@ export default function AddBatchPage() {
                     className="h-11 rounded-xl pr-3.5 pl-10 text-sm"
                   />
                 </div>
+                <ImageUploadButton
+                  onUploaded={(url) => update("image", url)}
+                  disabled={submitting}
+                  label="Upload"
+                  className="h-11 shrink-0 rounded-xl px-3.5"
+                />
               </div>
               {errors.image ? (
                 <p className="text-xs font-medium text-destructive">{errors.image}</p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Paste a direct image link of your produce. Leave as-is to use the
-                  selected crop&apos;s photo.
+                  Upload a direct image (JPG, PNG, WEBP, GIF up to 5 MB) or paste a
+                  direct link of your produce. Leave as-is to use the selected
+                  crop&apos;s photo.
                 </p>
               )}
               {form.image.trim() && !errors.image && (

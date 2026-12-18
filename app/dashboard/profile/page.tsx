@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ImageUploadButton } from "@/components/image-upload-button";
 import { PageHeader, Panel } from "@/components/dashboard/ui";
 import { useAsyncData, useDashboardUser } from "@/components/dashboard/use-dashboard";
 import { RoleBadge, UserAvatar } from "@/components/site-header";
@@ -366,25 +367,33 @@ export default function ProfilePage() {
 
                   <div className="space-y-1.5">
                     <Label htmlFor="profile-image">Photo URL</Label>
-                    <div className="relative">
-                      <ImageIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        id="profile-image"
-                        type="url"
-                        placeholder="https://... (leave empty for initials)"
-                        value={form.image}
-                        onChange={(event) => update("image", event.target.value)}
+                    <div className="flex gap-2">
+                      <div className="relative min-w-0 flex-1">
+                        <ImageIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          id="profile-image"
+                          type="url"
+                          placeholder="https://... (leave empty for initials)"
+                          value={form.image}
+                          onChange={(event) => update("image", event.target.value)}
+                          disabled={saving}
+                          aria-invalid={Boolean(errors.image)}
+                          className="h-11 rounded-xl pr-3.5 pl-10 text-sm"
+                        />
+                      </div>
+                      <ImageUploadButton
+                        onUploaded={(url) => update("image", url)}
                         disabled={saving}
-                        aria-invalid={Boolean(errors.image)}
-                        className="h-11 rounded-xl pr-3.5 pl-10 text-sm"
+                        label="Upload"
+                        className="h-11 shrink-0 rounded-xl px-3.5"
                       />
                     </div>
                     {errors.image ? (
                       <p className="text-xs font-medium text-destructive">{errors.image}</p>
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        Paste a direct link to a square photo. Leave blank to use your
-                        initials.
+                        Upload a square photo (up to 5 MB) or paste a direct link. Leave
+                        blank to use your initials.
                       </p>
                     )}
                   </div>

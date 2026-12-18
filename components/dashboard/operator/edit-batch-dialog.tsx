@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ImageUploadButton } from "@/components/image-upload-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -313,15 +314,24 @@ export function EditBatchDialog({
 
               <div className="space-y-1.5">
                 <Label htmlFor="edit-image">Cover image URL</Label>
-                <div className="relative">
-                  <ImageIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="edit-image"
-                    type="url"
-                    value={form.image}
-                    onChange={(event) => update("image", event.target.value)}
-                    placeholder="https://..."
-                    className="h-11 rounded-xl pr-3.5 pl-10 text-sm"
+                <div className="flex gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <ImageIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="edit-image"
+                      type="url"
+                      value={form.image}
+                      onChange={(event) => update("image", event.target.value)}
+                      placeholder="https://..."
+                      disabled={saving}
+                      className="h-11 rounded-xl pr-3.5 pl-10 text-sm"
+                    />
+                  </div>
+                  <ImageUploadButton
+                    onUploaded={(url) => update("image", url)}
+                    disabled={saving}
+                    label="Upload"
+                    className="h-11 shrink-0 rounded-xl px-3.5"
                   />
                 </div>
                 {errors.image && (

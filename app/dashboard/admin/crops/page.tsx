@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/empty-state";
+import { ImageUploadButton } from "@/components/image-upload-button";
 import { ConfirmDialog, PageHeader, Panel, TableSkeleton } from "@/components/dashboard/ui";
 import { useAsyncData } from "@/components/dashboard/use-dashboard";
 import { Button } from "@/components/ui/button";
@@ -807,17 +808,25 @@ export default function AdminCropsPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="crop-image">Image URL</Label>
-              <div className="relative">
-                <ImageIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="crop-image"
-                  type="url"
-                  placeholder="https://images.unsplash.com/..."
-                  value={form.image}
-                  onChange={(event) => updateForm("image", event.target.value)}
+              <div className="flex gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <ImageIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="crop-image"
+                    type="url"
+                    placeholder="https://images.unsplash.com/..."
+                    value={form.image}
+                    onChange={(event) => updateForm("image", event.target.value)}
+                    disabled={saving}
+                    aria-invalid={Boolean(formErrors.image)}
+                    className="h-11 rounded-xl pr-3.5 pl-10 text-sm"
+                  />
+                </div>
+                <ImageUploadButton
+                  onUploaded={(url) => updateForm("image", url)}
                   disabled={saving}
-                  aria-invalid={Boolean(formErrors.image)}
-                  className="h-11 rounded-xl pr-3.5 pl-10 text-sm"
+                  label="Upload"
+                  className="h-11 shrink-0 rounded-xl px-3.5"
                 />
               </div>
               {formErrors.image && (

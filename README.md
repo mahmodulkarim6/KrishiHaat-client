@@ -59,7 +59,7 @@ The login page has one-tap **demo autofill** buttons for Buyer, Operator and Adm
 - BetterAuth email/password auth with MongoDB adapter, plus optional Google login (button appears only when `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` and Google credentials are set).
 - Registration includes a 64-district dropdown, operator **Farm / Group Name**, password rules (min 6 chars, upper + lower case) and role selection between Buyer and Operator. Admin accounts can never be self-registered.
 - Login respects `callbackUrl` but never sends a user into another role's dashboard — it falls back to their own dashboard.
-- Shared `/dashboard/profile` page lets every role update name, photo URL, phone, district, address and (operators only) farm name. Changes appear in the navbar and dashboard top bar immediately, without logging out.
+- Shared `/dashboard/profile` page lets every role update name, photo (upload or URL), phone, district, address and (operators only) farm name. Changes appear in the navbar and dashboard top bar immediately, without logging out.
 
 ### Buyer dashboard
 - Overview stats: total orders, active orders, total kg purchased, total spent, recent orders.
@@ -69,7 +69,7 @@ The login page has one-tap **demo autofill** buttons for Buyer, Operator and Adm
 ### Operator dashboard
 - Verification banner and a gated Add Batch page until an admin verifies the account.
 - MongoDB aggregation stats: total batches, open batches, total kg sold and total revenue from VALID payments.
-- Add Batch form: active crops only, future harvest date, positive numbers, read-only operator identity, automatic `availableKg = totalKg` and `status = open`.
+- Add Batch form: active crops only, future harvest date, positive numbers, read-only operator identity, automatic `availableKg = totalKg` and `status = open`. Cover image can be uploaded from the device (JPG/PNG/WEBP/GIF, max 5 MB) or pasted as a URL.
 - AI description writer and AI price suggestion buttons (graceful "not configured" message when no Gemini key is present).
 - My Batches table/cards with edit (open batches only, total kg cannot drop below sold kg), delete (only when there are no confirmed orders), and lifecycle buttons with confirmation modals:
   - `open → dispatched` (confirmed orders become dispatched)
@@ -79,7 +79,7 @@ The login page has one-tap **demo autofill** buttons for Buyer, Operator and Adm
 
 ### Admin dashboard
 - Platform overview with aggregation stats (total users, operators + pending verifications, batches, revenue) and two Recharts visualisations (revenue by crop category, revenue share donut).
-- Crop management CRUD with category filter, search, activate/deactivate, and delete blocked when a crop is used by any batch (with a "Deactivate instead" action).
+- Crop management CRUD with category filter, search, activate/deactivate, image upload or URL, and delete blocked when a crop is used by any batch (with a "Deactivate instead" action).
 - Users & Operators: role tabs (`?role=` deep link), search, Verify / Unverify operator with confirmation.
 - Read-only view of every batch with status tabs and links to public batch pages.
 - Transactions table with status tabs, search and totals for VALID revenue.
@@ -88,6 +88,14 @@ The login page has one-tap **demo autofill** buttons for Buyer, Operator and Adm
 - Sticky public navbar with active-link highlighting, avatar dropdown (name, role badge, dashboard, logout) and a mobile drawer.
 - Collapsible dashboard sidebar + mobile sheet, persisted collapse preference, reload-safe sessions, wrong-role **Access restricted** screen, logged-out redirects with callback.
 - Dark / light theme toggle (`next-themes`), Fraunces + Plus Jakarta Sans typography, custom cream / forest-green / harvest-amber palette.
+
+---
+
+## Image uploads
+
+Operators (batch cover images), admins (crop images) and every role (profile photo) can upload an image from their device or paste a direct image URL. Uploads go to `POST /api/uploads/image` on the Express server, which forwards the base64 image to **ImgBB** and returns the hosted URL; the `IMGBB_API_KEY` stays on the server and is never exposed to the browser. Accepted formats are JPG, PNG, WEBP and GIF up to 5 MB.
+
+If `IMGBB_API_KEY` is not set on the server, the upload button returns a friendly error toast while pasting a direct image URL continues to work.
 
 ---
 
@@ -259,7 +267,7 @@ Stock is only decremented after a **VALID** payment using an atomic conditional 
 1. Deploy the server first, then set `NEXT_PUBLIC_API_URL` to its `/api` URL.
 2. Add the deployed client URL to the server's `CLIENT_URL` (comma-separated list supported) so CORS and BetterAuth trusted origins allow it.
 3. Point `SERVER_URL` on the server and the SSLCommerz `success/fail/cancel` URLs at the deployed server.
-4. Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, `MONGODB_URI` and (optionally) Google + Gemini keys in the hosting dashboards.
+4. Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, `MONGODB_URI` and (optionally) Google keys in the client hosting dashboard. AI (`GEMINI_API_KEY`) and image upload (`IMGBB_API_KEY`) keys belong on the **server** only.
 5. Set `PAYMENT_MODE=sslcommerz` with sandbox credentials for the graded demo, or keep `mock` if the sandbox network is blocked.
 
 ---
