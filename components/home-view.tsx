@@ -84,27 +84,27 @@ const CATEGORY_META: Record<
 const STEPS = [
   {
     icon: ShoppingBasket,
-    title: "Browse open harvests",
+    title: "Choose a Harvest",
     description:
-      "Explore live batches from verified farmer groups with real harvest dates, farm details and transparent prices.",
+      "Browse live batches from verified farmer groups with real harvest dates, farm details and transparent per-kg prices.",
   },
   {
     icon: CreditCard,
-    title: "Pre-order & pay securely",
+    title: "Pre-order in kg",
     description:
-      "Reserve your share before harvest and pay through the secure SSLCommerz checkout with your card or mobile wallet.",
+      "Reserve exactly the number of kilograms you want before harvest — no bulk waste, no middlemen, no guessing.",
   },
   {
     icon: PackageCheck,
-    title: "Farmers harvest & pack",
+    title: "Pay Securely",
     description:
-      "Once the harvest date arrives, farmers pick and pack your order fresh, with careful grading and safe packaging.",
+      "Pay the full order amount in BDT through the secure SSLCommerz checkout with your card or mobile wallet.",
   },
   {
     icon: Truck,
-    title: "Delivered farm to home",
+    title: "Get It Delivered After Harvest",
     description:
-      "Your harvest travels straight from the farm to your door in your district — no middlemen, no cold-storage mystery.",
+      "Farmers harvest and pack your order fresh when the harvest date arrives, then it travels straight to your door.",
   },
 ];
 
@@ -250,17 +250,17 @@ export function HomeView() {
                 size="xl"
                 className="h-12 rounded-full px-6 text-[0.95rem] shadow-lg shadow-primary/25"
               >
-                Explore Harvest Batches
+                Browse Harvests
                 <ArrowRight className="size-4.5" />
               </Button>
               <Button
-                render={<Link href="/ai-assistant" />}
+                render={<Link href="/register?role=operator" />}
                 variant="outline"
                 size="xl"
                 className="h-12 rounded-full border-primary/20 bg-card/70 px-6 text-[0.95rem] backdrop-blur hover:bg-card"
               >
-                <Sparkles className="size-4.5 text-[#d9822b]" />
-                Ask our Harvest Assistant
+                <Sprout className="size-4.5 text-[#d9822b]" />
+                Sell Your Harvest
               </Button>
             </motion.div>
 

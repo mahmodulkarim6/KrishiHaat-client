@@ -466,7 +466,7 @@ export default function OperatorMyBatchesPage() {
                                   title="Move confirmed orders to dispatched"
                                 >
                                   <Truck className="size-3.5" />
-                                  Dispatch
+                                  Mark Dispatched
                                 </Button>
                                 <Button
                                   size="sm"
@@ -647,7 +647,7 @@ export default function OperatorMyBatchesPage() {
                             className="rounded-full"
                           >
                             <Truck className="size-3.5" />
-                            Dispatch
+                            Mark Dispatched
                           </Button>
                           <Button
                             size="sm"
