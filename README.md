@@ -178,6 +178,8 @@ NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=false
 
 > **Never commit real secrets.** `.env.local` is git-ignored; `.env.example` is the safe template.
 
+To enable **Google login**, create a Google Cloud OAuth 2.0 **Web application** client and add the authorized redirect URI `<client-url>/api/auth/callback/google` (for local development: `http://localhost:3000/api/auth/callback/google`), plus the matching JavaScript origin (`http://localhost:3000`). Then set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`, and restart the dev server (or rebuild for production) because `NEXT_PUBLIC_*` values are inlined at build time.
+
 For production, set `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` to your deployed client URL, point `NEXT_PUBLIC_API_URL` at the deployed server, and add the deployed origins to the server's `CLIENT_URL` / trusted origins.
 
 ---
