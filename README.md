@@ -1,21 +1,265 @@
-# Next.js template
+# KrishiHaat — Farm-to-Home Harvest Pre-Order Platform (Client)
 
-This is a Next.js template with shadcn/ui.
+KrishiHaat is a harvest pre-order marketplace that connects **verified Bangladeshi farmer groups** with city families. Buyers reserve this season's harvest before it is picked, pay securely, and track every order from confirmation to doorstep delivery. Operators (farmers / farmer groups) publish harvest batches with real harvest dates and live availability, and admins keep the marketplace trustworthy by verifying operators and managing the crop catalog.
 
-## Adding components
+- **Live site:** `https://krishihaat-client.vercel.app` _(replace with your deployed URL)_
+- **API server:** `https://krishihaat-server.onrender.com/api` _(replace with your deployed URL)_
+- **Server repository:** `../KrishiHaat-server`
 
-To add components to your app, run the following command:
+---
+
+## Table of contents
+
+- [Demo accounts](#demo-accounts)
+- [Key features](#key-features)
+- [AI features](#ai-features)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Environment variables](#environment-variables)
+- [Available scripts](#available-scripts)
+- [Project structure](#project-structure)
+- [Roles & permissions](#roles--permissions)
+- [Payments](#payments)
+- [Business rules](#business-rules)
+- [Deployment notes](#deployment-notes)
+
+---
+
+## Demo accounts
+
+All demo accounts are created by `npm run seed` in the server project.
+
+| Role | Email | Password | Notes |
+| --- | --- | --- | --- |
+| Admin | `admin@krishihaat.com` | `Admin@123` | Full platform access |
+| Operator (verified) | `operator@krishihaat.com` | `Operator@123` | Barind Mango Growers — can publish batches |
+| Operator (verified) | `farmer@krishihaat.com` | `Operator@123` | Sundarban Bee Collective |
+| Operator (verified) | `greendelta@krishihaat.com` | `Operator@123` | Green Delta Farmers |
+| Operator (unverified) | `newoperator@krishihaat.com` | `Operator@123` | Hill Tracts Growers — blocked until an admin verifies |
+| Buyer | `buyer@krishihaat.com` | `Buyer@123` | Nusrat Jahan — 17 demo orders |
+| Buyer | `tanvir@krishihaat.com` | `Buyer@123` | Tanvir Ahmed |
+
+The login page has one-tap **demo autofill** buttons for Buyer, Operator and Admin.
+
+---
+
+## Key features
+
+### Public marketplace
+- Warm, responsive landing page with Motion-powered hero, live stats, six latest available harvests, "How KrishiHaat Works" and themed trust sections.
+- Harvest marketplace (`/batches`) with server-side search, category & district filters, sorting (`newest`, `harvest-asc`, `price-asc`, `price-desc`) and 9-per-page pagination. Every filter is reflected in the URL so links are shareable; changing a filter resets to page 1.
+- Batch detail page with harvest progress bar, minimum order, delivery charge, operator summary and verified-farm badge, buyer reviews, AI storage & recipe tips, and a live price summary while ordering.
+- Sold-out batches show a `SOLD OUT` badge and a disabled order form with a friendly reason. Closed / delivered / cancelled batches explain why pre-orders are closed.
+- Logged-out buyers are sent to `/login?callbackUrl=/batches/[id]` and returned to the batch after signing in.
+- Operators and admins viewing a batch see "Only buyers can place orders." instead of the form.
+- Dedicated payment result pages for success, failure, cancellation and **refund pending** (paid after the last kilograms were taken by another buyer).
+- Custom `not-found.tsx` with a farm illustration, skeleton loaders and Sonner toasts throughout.
+
+### Authentication & profiles
+- BetterAuth email/password auth with MongoDB adapter, plus optional Google login (button appears only when `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` and Google credentials are set).
+- Registration includes a 64-district dropdown, operator **Farm / Group Name**, password rules (min 6 chars, upper + lower case) and role selection between Buyer and Operator. Admin accounts can never be self-registered.
+- Login respects `callbackUrl` but never sends a user into another role's dashboard — it falls back to their own dashboard.
+- Shared `/dashboard/profile` page lets every role update name, photo URL, phone, district, address and (operators only) farm name. Changes appear in the navbar and dashboard top bar immediately, without logging out.
+
+### Buyer dashboard
+- Overview stats: total orders, active orders, total kg purchased, total spent, recent orders.
+- My Orders with status tabs (All / Confirmed / Dispatched / Delivered / Cancelled / Failed), desktop table + mobile cards, and a review dialog for delivered, paid orders.
+- Payment history with VALID / FAILED / CANCELLED filters.
+
+### Operator dashboard
+- Verification banner and a gated Add Batch page until an admin verifies the account.
+- MongoDB aggregation stats: total batches, open batches, total kg sold and total revenue from VALID payments.
+- Add Batch form: active crops only, future harvest date, positive numbers, read-only operator identity, automatic `availableKg = totalKg` and `status = open`.
+- AI description writer and AI price suggestion buttons (graceful "not configured" message when no Gemini key is present).
+- My Batches table/cards with edit (open batches only, total kg cannot drop below sold kg), delete (only when there are no confirmed orders), and lifecycle buttons with confirmation modals:
+  - `open → dispatched` (confirmed orders become dispatched)
+  - `open → cancelled` (confirmed paid orders become cancelled + refund pending, pending orders cancelled)
+  - `dispatched → delivered` (dispatched orders become delivered)
+- Per-batch buyer list with delivery details, order status, paid kg, revenue and stock summary.
+
+### Admin dashboard
+- Platform overview with aggregation stats (total users, operators + pending verifications, batches, revenue) and two Recharts visualisations (revenue by crop category, revenue share donut).
+- Crop management CRUD with category filter, search, activate/deactivate, and delete blocked when a crop is used by any batch (with a "Deactivate instead" action).
+- Users & Operators: role tabs (`?role=` deep link), search, Verify / Unverify operator with confirmation.
+- Read-only view of every batch with status tabs and links to public batch pages.
+- Transactions table with status tabs, search and totals for VALID revenue.
+
+### UX
+- Sticky public navbar with active-link highlighting, avatar dropdown (name, role badge, dashboard, logout) and a mobile drawer.
+- Collapsible dashboard sidebar + mobile sheet, persisted collapse preference, reload-safe sessions, wrong-role **Access restricted** screen, logged-out redirects with callback.
+- Dark / light theme toggle (`next-themes`), Fraunces + Plus Jakarta Sans typography, custom cream / forest-green / harvest-amber palette.
+
+---
+
+## AI features
+
+KrishiHaat uses **Google Gemini** through the server (`@google/genai`) so the API key never reaches the browser.
+
+1. **Moju — AI Harvest Assistant** (`/ai-assistant`): a chat assistant with its own `modules/ai` system instructions. On every message the server injects **live open-batch data** from MongoDB (crops, prices, districts, available kg, harvest dates) so recommendations always reference real, orderable batches. It answers in English or Bangla.
+2. **AI storage & recipe tips** on every batch detail page, generated for that crop.
+3. **AI description writer** and **AI price suggestion** for operators on the Add Batch page.
+
+If `GEMINI_API_KEY` is not set, the server returns a friendly 503 and the UI shows: _"AI features are not configured yet. Please add GEMINI_API_KEY to the server .env file."_ Rate-limit and upstream failures are also surfaced as friendly messages.
+
+---
+
+## Tech stack
+
+**Framework & UI**
+- Next.js `16.5.1` (App Router, Turbopack, React 19)
+- TypeScript, Tailwind CSS v4
+- shadcn/ui on **Base UI** primitives (`@base-ui/react`)
+- Motion (`framer-motion`) animations
+- Recharts (admin analytics)
+- Lucide icons, Sonner toasts, `next-themes`
+
+**Auth & data**
+- BetterAuth `1.7` with `@better-auth/mongo-adapter` and MongoDB
+- JWT plugin (EdDSA) — the client requests a short-lived JWT from `/api/auth/token` and sends it as `Authorization: Bearer <token>` to the Express API
+- Express + Mongoose API in the sibling `KrishiHaat-server` project
+
+---
+
+## Getting started
+
+### 1. Start MongoDB
+
+Use a local MongoDB or the bundled in-memory server from the server project:
 
 ```bash
-npx shadcn@latest add button
+cd ../KrishiHaat-server
+npm install
+npm run db      # MongoDB on mongodb://127.0.0.1:27017/KrishiHaatdb
 ```
 
-This will place the ui components in the `components` directory.
+### 2. Seed demo data
 
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button";
+```bash
+cd ../KrishiHaat-server
+npm run seed
 ```
+
+### 3. Start the API server
+
+```bash
+cd ../KrishiHaat-server
+npm run dev     # http://localhost:5000
+```
+
+### 4. Start the client
+
+```bash
+cd KrishiHaat-client
+npm install
+cp .env.example .env.local   # then fill in the values
+npm run dev                  # http://localhost:3000
+```
+
+---
+
+## Environment variables
+
+Create `.env.local` in `KrishiHaat-client`:
+
+```env
+BETTER_AUTH_SECRET=replace_with_a_long_random_secret
+BETTER_AUTH_URL=http://localhost:3000
+
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:5000/api
+
+MONGODB_URI=mongodb://127.0.0.1:27017/KrishiHaatdb
+
+# Optional Google login
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=false
+```
+
+> **Never commit real secrets.** `.env.local` is git-ignored; `.env.example` is the safe template.
+
+For production, set `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` to your deployed client URL, point `NEXT_PUBLIC_API_URL` at the deployed server, and add the deployed origins to the server's `CLIENT_URL` / trusted origins.
+
+---
+
+## Available scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Next.js dev server |
+| `npm run build` | Production build |
+| `npm start` | Start the production server |
+| `npm run lint` | ESLint (0 errors) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run format` | Prettier |
+
+---
+
+## Project structure
+
+```
+app/
+  (public)/            Public layout, home, batches, about, AI assistant, payment results
+  (auth)/              Login & register pages
+  dashboard/           Role-aware dashboard shell + buyer / operator / admin / profile pages
+  api/auth/[...all]/   BetterAuth handler (+ JWT token endpoint)
+components/
+  ai/                  AI assistant chat
+  auth/                Google auth button
+  batches/             Marketplace explorer, batch detail, tips
+  dashboard/           Shared dashboard UI, hooks, operator & admin components
+  payment/             Payment result view
+  ui/                  Base UI + shadcn primitives
+lib/                   Auth, API client, constants, types, helpers
+```
+
+---
+
+## Roles & permissions
+
+| Area | Buyer (`user`) | Operator | Admin |
+| --- | --- | --- | --- |
+| Browse batches / AI assistant | ✅ | ✅ | ✅ |
+| Place orders & pay | ✅ | ❌ | ❌ |
+| Buyer dashboard | ✅ | — | — |
+| Publish / manage own batches | ❌ | ✅ (verified only) | ❌ |
+| Crop CRUD | ❌ | ❌ | ✅ |
+| Verify operators / all transactions | ❌ | ❌ | ✅ |
+
+The Express API enforces the same rules with `verifyToken`, `verifyUser`, `verifyOperator` and `verifyAdmin` middlewares (401 vs 403 semantics).
+
+---
+
+## Payments
+
+Checkout is initiated server-side and the total is **always calculated on the server** (`kg × price + delivery`). Production uses **SSLCommerz sandbox** (`testbox` / `qwerty789`) with success / fail / cancel callbacks that validate the transaction before touching stock.
+
+Because the SSLCommerz sandbox is not reachable from some local networks, the server also ships a **demo gateway** (`PAYMENT_MODE=mock`) at `/api/payments/mock-gateway?tranId=...`. It renders a KrishiHaat-branded checkout where you can pay, simulate a failure or cancel — useful for grading and local testing. No real money moves in mock mode. Set `PAYMENT_MODE=sslcommerz` (and the SSLCommerz credentials) to use the real sandbox.
+
+Stock is only decremented after a **VALID** payment using an atomic conditional update. If the batch sold out in the meantime, the payment is kept as VALID and the order becomes `cancelled` with payment status `refund_pending`; the buyer sees a dedicated refund-pending success page.
+
+---
+
+## Business rules (summary)
+
+- Batches can only be created from an active crop by a verified operator, with a future harvest date.
+- Orders require an open batch, a harvest date that has not passed, whole kilograms, `minOrderKg ≤ qty ≤ availableKg`.
+- `totalAmount` is computed server-side.
+- Batch lifecycle: `open → dispatched → delivered`, or `open → cancelled` (cancelling refunds confirmed paid orders and cancels pending ones). `delivered` and `cancelled` are final.
+- Editing is only allowed while a batch is open and total kg cannot fall below the sold kg.
+- A batch can only be deleted when it has no confirmed orders.
+- A crop used by any batch can be deactivated but never deleted.
+
+---
+
+## Deployment notes
+
+1. Deploy the server first, then set `NEXT_PUBLIC_API_URL` to its `/api` URL.
+2. Add the deployed client URL to the server's `CLIENT_URL` (comma-separated list supported) so CORS and BetterAuth trusted origins allow it.
+3. Point `SERVER_URL` on the server and the SSLCommerz `success/fail/cancel` URLs at the deployed server.
+4. Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, `MONGODB_URI` and (optionally) Google + Gemini keys in the hosting dashboards.
+5. Set `PAYMENT_MODE=sslcommerz` with sandbox credentials for the graded demo, or keep `mock` if the sandbox network is blocked.
+
+---
+
+Built with care for Bangladeshi farmers and the families who eat their harvest. 🌾
