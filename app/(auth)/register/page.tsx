@@ -181,9 +181,20 @@ function RegisterForm() {
 
       <div className="space-y-4">
         <GoogleAuthButton
-          label="Sign up with Google"
+          label={
+            role === "operator"
+              ? "Sign up with Google as Operator"
+              : "Sign up with Google"
+          }
           callbackURL={callbackUrl || "/dashboard"}
+          role={role}
         />
+        {role === "operator" && (
+          <p className="-mt-1 text-center text-[0.7rem] leading-relaxed text-muted-foreground">
+            New Google accounts are created as operators (pending admin review).
+            Already registered? Login and switch from your profile instead.
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {/* Role selection */}

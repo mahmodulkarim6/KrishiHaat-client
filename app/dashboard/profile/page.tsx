@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Store,
+  Tractor,
   TriangleAlert,
   UserRound,
   Users,
@@ -86,6 +87,7 @@ export default function ProfilePage() {
   const profile = profileQuery.data;
   const role = (profile?.role || user?.role || "user") as "user" | "operator" | "admin";
   const isOperator = role === "operator";
+  const isBuyer = role === "user";
   const email = profile?.email || user?.email || "";
   const isVerified = Boolean(profile?.isVerified ?? user?.isVerified);
 
@@ -95,6 +97,9 @@ export default function ProfilePage() {
   const [formError, setFormError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [hydrated, setHydrated] = React.useState(false);
+  const [operatorFarmName, setOperatorFarmName] = React.useState("");
+  const [operatorError, setOperatorError] = React.useState<string | null>(null);
+  const [becomingOperator, setBecomingOperator] = React.useState(false);
 
   // Hydrate the form once from live profile data (or session fallback).
   React.useEffect(() => {
@@ -219,6 +224,55 @@ export default function ProfilePage() {
       toast.error(message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleBecomeOperator() {
+    if (becomingOperator || saving) return;
+    const farmName = operatorFarmName.trim();
+    if (farmName.length < 2) {
+      setOperatorError(
+        "Please enter your farm or farmer group name (at least 2 characters)."
+      );
+      return;
+    }
+    if (farmName.length > 100) {
+      setOperatorError("Farm / group name must be at most 100 characters.");
+      return;
+    }
+
+    const payload: Record<string, string> = { farmName };
+    const cleanPhoneValue = cleanPhone(form.phone.trim());
+    if (cleanPhoneValue && isValidPhone(cleanPhoneValue)) {
+      payload.phone = cleanPhoneValue;
+    }
+    if (DISTRICTS.includes(form.district as (typeof DISTRICTS)[number])) {
+      payload.district = form.district;
+    }
+    if (form.address.trim()) payload.address = form.address.trim();
+
+    setOperatorError(null);
+    setBecomingOperator(true);
+    try {
+      await apiFetch<AppUser>("/users/become-operator", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      toast.success(
+        "Operator account created! Your farm is now pending admin verification."
+      );
+      await refetch();
+      // Full navigation so the dashboard shell picks up the new role + menus.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/dashboard/operator");
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not switch your account to an operator. Please try again.";
+      setOperatorError(message);
+      toast.error(message);
+      setBecomingOperator(false);
     }
   }
 
@@ -437,7 +491,8 @@ export default function ProfilePage() {
                       className={READONLY_CLASS}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Roles are assigned at registration and managed by admins.
+                      Buyers can switch to an operator account from this page.
+                      Admins review and verify every farm.
                     </p>
                   </div>
                 </div>
@@ -569,6 +624,85 @@ export default function ProfilePage() {
               </div>
             )}
           </Panel>
+
+          {/* Buyer-only: self-service upgrade to an unverified operator */}
+          {isBuyer && (
+            <Panel className="p-5 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-leaf-soft text-primary">
+                  <Tractor className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-heading text-lg font-semibold text-foreground">
+                    Sell your own harvest? Become an operator
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    Switch this buyer account to a farm operator account. This
+                    works for email and Google accounts: your profile and past
+                    orders stay, and our admin team verifies your farm before
+                    batches go live.
+                  </p>
+
+                  <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-end">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <Label htmlFor="become-operator-farm">
+                        Farm / farmer group name{" "}
+                        <span className="text-destructive">*</span>
+                      </Label>
+                      <Input
+                        id="become-operator-farm"
+                        placeholder="e.g. Barind Mango Growers"
+                        value={operatorFarmName}
+                        onChange={(event) => {
+                          setOperatorFarmName(event.target.value);
+                          if (operatorError) setOperatorError(null);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void handleBecomeOperator();
+                          }
+                        }}
+                        disabled={becomingOperator || saving}
+                        maxLength={100}
+                        aria-invalid={Boolean(operatorError)}
+                        className="h-11 rounded-xl px-3.5 text-sm"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      onClick={() => void handleBecomeOperator()}
+                      disabled={becomingOperator || saving}
+                      className="h-11 shrink-0 rounded-xl px-5 shadow-sm shadow-primary/20"
+                    >
+                      {becomingOperator ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin" />
+                          Switching...
+                        </>
+                      ) : (
+                        <>
+                          <Tractor className="size-4" />
+                          Become an Operator
+                        </>
+                      )}
+                    </Button>
+                  </div>
+
+                  {operatorError ? (
+                    <p className="mt-2 text-xs font-medium text-destructive">
+                      {operatorError}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      You&apos;ll be switched immediately and taken to the
+                      operator dashboard while an admin reviews your farm.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </Panel>
+          )}
         </div>
 
         {/* ============================ SIDE COLUMN ============================ */}

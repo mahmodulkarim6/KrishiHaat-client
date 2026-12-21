@@ -58,6 +58,8 @@ The login page has one-tap **demo autofill** buttons for Buyer, Operator and Adm
 ### Authentication & profiles
 - BetterAuth email/password auth with MongoDB adapter, plus optional Google login (button appears only when `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` and Google credentials are set).
 - Registration includes a 64-district dropdown, operator **Farm / Group Name**, password rules (min 6 chars, upper + lower case) and role selection between Buyer and Operator. Admin accounts can never be self-registered.
+- **Google sign-up** carries the chosen Buyer / Operator role through the OAuth flow (`additionalData.khSignupRole` → server-trusted OAuth state) and applies it only when a brand-new account is created. Existing accounts keep their stored role on later Google logins.
+- **Become an Operator**: buyers (including Google-registered buyers) can switch their own account to an unverified operator from `/dashboard/profile` by entering a farm / group name (`POST /api/users/become-operator`). An admin still verifies the farm before batches can be listed; admins cannot use this path.
 - Login respects `callbackUrl` but never sends a user into another role's dashboard — it falls back to their own dashboard.
 - Shared `/dashboard/profile` page lets every role update name, photo (upload or URL), phone, district, address and (operators only) farm name. Changes appear in the navbar and dashboard top bar immediately, without logging out.
 

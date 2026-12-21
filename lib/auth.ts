@@ -1,7 +1,11 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { jwt } from "better-auth/plugins";
-import { createAuthMiddleware } from "better-auth/api";
+import {
+  addOAuthServerContext,
+  createAuthMiddleware,
+  getOAuthState,
+} from "better-auth/api";
 import { MongoClient } from "mongodb";
 
 const mongoUri =
@@ -90,12 +94,31 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
-          const requestedRole = (user as Record<string, unknown>).role;
+          const record = user as Record<string, unknown>;
+          let requestedRole = record.role;
+
+          // OAuth (Google) sign-ups do not send the `role` field. The register
+          // page passes the chosen account type as `additionalData.khSignupRole`
+          // on /sign-in/social; the hook below copies it into the server-trusted
+          // OAuth state so it survives the redirect to the Google callback.
+          if (requestedRole !== "operator" && requestedRole !== "user") {
+            try {
+              const state = (await getOAuthState()) as {
+                khSignupRole?: unknown;
+                serverContext?: Record<string, unknown>;
+              } | null;
+              requestedRole =
+                state?.serverContext?.khSignupRole ?? state?.khSignupRole;
+            } catch {
+              requestedRole = undefined;
+            }
+          }
+
           // Never allow admin self-registration; anything else falls back to buyer.
           const role = requestedRole === "operator" ? "operator" : "user";
           const farmName =
             role === "operator"
-              ? String((user as Record<string, unknown>).farmName || "").trim()
+              ? String(record.farmName || "").trim()
               : "";
           return {
             data: {
@@ -112,6 +135,27 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      // Remember the account type chosen on the register page for Google
+      // sign-ups. Only brand-new users are affected and admin is never allowed.
+      if (
+        ctx.path === "/sign-in/social" &&
+        ctx.body &&
+        typeof ctx.body === "object"
+      ) {
+        const body = ctx.body as {
+          provider?: unknown;
+          additionalData?: Record<string, unknown>;
+        };
+        if (body.provider === "google") {
+          await addOAuthServerContext({
+            khSignupRole:
+              body.additionalData?.khSignupRole === "operator"
+                ? "operator"
+                : "user",
+          });
+        }
+      }
+
       // Users may update their profile (name, photo, phone, district,
       // address, farmName) but can never promote themselves or mark
       // themselves verified through /update-user. Those fields are managed

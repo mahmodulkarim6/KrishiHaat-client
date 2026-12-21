@@ -11,9 +11,15 @@ import { signIn } from "@/lib/auth-client";
 export function GoogleAuthButton({
   label = "Continue with Google",
   callbackURL = "/dashboard",
+  role,
 }: {
   label?: string;
   callbackURL?: string;
+  /**
+   * Account type picked on the register page. Sent through OAuth state and only
+   * used when a brand-new user is created; existing accounts keep their role.
+   */
+  role?: "user" | "operator";
 }) {
   const [loading, setLoading] = React.useState(false);
 
@@ -25,6 +31,7 @@ export function GoogleAuthButton({
       const result = await signIn.social({
         provider: "google",
         callbackURL,
+        ...(role ? { additionalData: { khSignupRole: role } } : {}),
       });
       if (result?.error) {
         toast.error(result.error.message || "Google login failed. Please try again.");
