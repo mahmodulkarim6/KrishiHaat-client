@@ -87,6 +87,7 @@ The login page has one-tap **demo autofill** buttons for Buyer, Operator and Adm
 ### UX
 - Sticky public navbar with active-link highlighting, avatar dropdown (name, role badge, dashboard, logout) and a mobile drawer.
 - Collapsible dashboard sidebar + mobile sheet, persisted collapse preference, reload-safe sessions, wrong-role **Access restricted** screen, logged-out redirects with callback.
+- Route-level loading states: `app/(public)/loading.tsx` renders a hero + marketplace-card skeleton inside the live public header/footer, and `app/dashboard/loading.tsx` renders a header, stat-card, table and side-panel skeleton inside the dashboard shell. `/batches/[id]` keeps its own product-detail skeleton, with inline skeletons for batch cards, stat cards and tables.
 - Dark / light theme toggle (`next-themes`), Fraunces + Plus Jakarta Sans typography, custom cream / forest-green / harvest-amber palette.
 
 ---
