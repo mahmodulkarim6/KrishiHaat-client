@@ -58,7 +58,7 @@ export function PageHeader({
 /*                                  StatCard                                  */
 /* -------------------------------------------------------------------------- */
 
-type Tone = "green" | "amber" | "blue" | "rose" | "violet" | "slate";
+type Tone = "green" | "amber" | "blue" | "rose" | "violet" | "slate" | "dark";
 
 const TONES: Record<Tone, { icon: string; bar: string; glow: string }> = {
   green: {
@@ -91,6 +91,11 @@ const TONES: Record<Tone, { icon: string; bar: string; glow: string }> = {
     bar: "bg-muted-foreground",
     glow: "from-muted/60 dark:from-white/5",
   },
+  dark: {
+    icon: "bg-white/10 text-[#f3c66a] ring-1 ring-white/10",
+    bar: "bg-[#e79a2d]",
+    glow: "",
+  },
 };
 
 export function StatCard({
@@ -111,29 +116,54 @@ export function StatCard({
   className?: string;
 }) {
   const t = TONES[tone];
+  const featured = tone === "dark";
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md",
+        "relative overflow-hidden rounded-2xl border p-5 shadow-sm transition-shadow hover:shadow-md",
+        featured
+          ? "border-[#143222] bg-[#143222] text-[#f6fbf4] shadow-[#143222]/15 dark:border-emerald-500/30"
+          : "border-border bg-card",
         className
       )}
     >
-      <div className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br to-transparent", t.glow)} />
+      {featured ? (
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#22663d] via-[#143222] to-[#0e2418]" />
+      ) : (
+        <div className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br to-transparent", t.glow)} />
+      )}
       <span className={cn("absolute top-0 left-0 h-full w-1", t.bar)} />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <p
+            className={cn(
+              "text-xs font-semibold tracking-wide uppercase",
+              featured ? "text-[#b9d3c1]" : "text-muted-foreground"
+            )}
+          >
             {label}
           </p>
           {loading ? (
-            <Skeleton className="mt-2 h-8 w-24" />
+            <Skeleton className={cn("mt-2 h-8 w-24", featured && "bg-white/15")} />
           ) : (
-            <p className="font-feature-numeric mt-1.5 font-heading text-[1.75rem] leading-none font-bold tracking-tight text-foreground">
+            <p
+              className={cn(
+                "font-feature-numeric mt-1.5 font-heading text-[1.75rem] leading-none font-bold tracking-tight",
+                featured ? "text-[#f3c66a]" : "text-foreground"
+              )}
+            >
               {value}
             </p>
           )}
           {hint && !loading && (
-            <div className="mt-2 text-xs leading-snug text-muted-foreground">{hint}</div>
+            <div
+              className={cn(
+                "mt-2 text-xs leading-snug",
+                featured ? "text-[#b9d3c1]" : "text-muted-foreground"
+              )}
+            >
+              {hint}
+            </div>
           )}
         </div>
         <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-2xl", t.icon)}>

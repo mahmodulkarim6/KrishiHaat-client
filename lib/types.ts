@@ -147,9 +147,29 @@ export interface OperatorStats {
   validTransactions: number;
 }
 
+export interface OperatorMonthlyRevenuePoint {
+  key: string;
+  label: string;
+  revenue: number;
+  transactions: number;
+  isCurrent: boolean;
+}
+
+export interface OperatorCropRevenuePoint {
+  crop: string;
+  revenue: number;
+  transactions: number;
+}
+
 export interface OperatorDashboardResponse {
   stats: OperatorStats;
   recentBatches: Batch[];
+  openBatches?: Batch[];
+  topBatches?: Batch[];
+  charts?: {
+    monthlyRevenue: OperatorMonthlyRevenuePoint[];
+    revenueByCrop: OperatorCropRevenuePoint[];
+  };
 }
 
 export interface AdminStats {

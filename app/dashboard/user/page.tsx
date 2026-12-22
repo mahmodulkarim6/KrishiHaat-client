@@ -5,18 +5,35 @@ import Link from "next/link";
 import {
   ArrowRight,
   Banknote,
+  BarChart3,
   CalendarClock,
   CreditCard,
   Leaf,
+  ListChecks,
   PackageCheck,
+  PieChart as PieChartIcon,
   ShoppingBag,
   Sparkles,
+  Sprout,
   Truck,
   Weight,
 } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/status-badge";
+import {
+  ChartActionLink,
+  ChartEmpty,
+  ChartPanel,
+  DonutBreakdown,
+  HorizontalBars,
+  MonthlyBarChart,
+  OrderProgressList,
+  StatusBreakdown,
+  formatTaka,
+  type MonthlyPoint,
+  type StatusSegment,
+} from "@/components/dashboard/charts";
 import { PageHeader, Panel, StatCard, TableSkeleton } from "@/components/dashboard/ui";
 import { useAsyncData, useDashboardUser } from "@/components/dashboard/use-dashboard";
 import { Button } from "@/components/ui/button";
@@ -26,8 +43,36 @@ import {
   formatDate,
   formatNumber,
 } from "@/lib/constants";
-import type { UserOrdersResponse } from "@/lib/types";
+import type { OrderStatus, UserOrdersResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const STATUS_META: Record<OrderStatus, { label: string; color: string }> = {
+  pending: { label: "Pending", color: "#b9a67a" },
+  confirmed: { label: "Confirmed", color: "#e79a2d" },
+  dispatched: { label: "Dispatched", color: "#2f7fae" },
+  delivered: { label: "Delivered", color: "#2f7d4f" },
+  cancelled: { label: "Cancelled", color: "#c9563c" },
+  failed: { label: "Failed", color: "#9aa59c" },
+};
+
+const STATUS_ORDER: OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "dispatched",
+  "delivered",
+  "cancelled",
+  "failed",
+];
+
+function daysToHarvest(dateStr?: string) {
+  if (!dateStr) return 0;
+  const target = new Date(dateStr);
+  if (Number.isNaN(target.getTime())) return 0;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const harvestDay = new Date(target.getFullYear(), target.getMonth(), target.getDate());
+  return Math.max(0, Math.round((harvestDay.getTime() - today.getTime()) / 86400000));
+}
 
 export default function UserOverviewPage() {
   const { user } = useDashboardUser();
@@ -37,7 +82,7 @@ export default function UserOverviewPage() {
   );
 
   const stats = data?.stats;
-  const orders = data?.orders ?? [];
+  const orders = React.useMemo(() => data?.orders ?? [], [data]);
   const recentOrders = orders.slice(0, 5);
   const activeOrders = orders.filter((order) =>
     ["pending", "confirmed", "dispatched"].includes(order.status)
@@ -47,6 +92,96 @@ export default function UserOverviewPage() {
     .sort(
       (a, b) => new Date(a.harvestDate).getTime() - new Date(b.harvestDate).getTime()
     )[0];
+
+  const paidOrders = React.useMemo(
+    () =>
+      orders.filter(
+        (order) =>
+          order.paymentStatus === "paid" &&
+          ["confirmed", "dispatched", "delivered"].includes(order.status)
+      ),
+    [orders]
+  );
+
+  const monthlySpending = React.useMemo<MonthlyPoint[]>(() => {
+    const now = new Date();
+    const buckets = Array.from({ length: 8 }, (_, index) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - (7 - index), 1);
+      return {
+        year: d.getFullYear(),
+        month: d.getMonth(),
+        label: d.toLocaleString("en-US", { month: "short" }),
+        full: d.toLocaleString("en-US", { month: "long", year: "numeric" }),
+        value: 0,
+        orders: 0,
+        highlight: index === 7,
+      };
+    });
+    for (const order of paidOrders) {
+      const created = new Date(order.createdAt);
+      const bucket = buckets.find(
+        (b) => b.year === created.getFullYear() && b.month === created.getMonth()
+      );
+      if (bucket) {
+        bucket.value += Number(order.totalAmount || 0);
+        bucket.orders += 1;
+      }
+    }
+    return buckets.map((bucket) => ({
+      label: bucket.label,
+      value: bucket.value,
+      highlight: bucket.highlight,
+      title: bucket.full,
+      sub: `${formatNumber(bucket.orders)} paid order${bucket.orders === 1 ? "" : "s"}`,
+    }));
+  }, [paidOrders]);
+
+  const spendingByCrop = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const order of paidOrders) {
+      const key = order.cropName || order.batchTitle || "Other";
+      map.set(key, (map.get(key) ?? 0) + Number(order.totalAmount || 0));
+    }
+    return Array.from(map, ([name, value]) => ({ name, value })).sort(
+      (a, b) => b.value - a.value
+    );
+  }, [paidOrders]);
+
+  const mostBoughtCrops = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const order of paidOrders) {
+      const key = order.cropName || order.batchTitle || "Other";
+      map.set(key, (map.get(key) ?? 0) + Number(order.quantityKg || 0));
+    }
+    return Array.from(map, ([label, value]) => ({ label, value }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 5);
+  }, [paidOrders]);
+
+  const statusItems = React.useMemo<StatusSegment[]>(
+    () =>
+      STATUS_ORDER.map((status) => ({
+        label: STATUS_META[status].label,
+        color: STATUS_META[status].color,
+        count: orders.filter((order) => order.status === status).length,
+      })).filter((item) => item.count > 0),
+    [orders]
+  );
+
+  const onTheWayOrders = React.useMemo(
+    () =>
+      orders
+        .filter((order) => order.status === "confirmed" || order.status === "dispatched")
+        .sort((a, b) => {
+          if (a.status !== b.status) return a.status === "dispatched" ? -1 : 1;
+          return new Date(a.harvestDate).getTime() - new Date(b.harvestDate).getTime();
+        })
+        .slice(0, 4),
+    [orders]
+  );
+
+  const totalMonthlySpending = monthlySpending.reduce((sum, row) => sum + row.value, 0);
+  const harvestDays = nextHarvest ? daysToHarvest(nextHarvest.harvestDate) : 0;
 
   const firstName = (user?.name || "friend").split(" ")[0];
 
@@ -112,13 +247,197 @@ export default function UserOverviewPage() {
           value={formatBDT(stats?.totalSpent)}
           hint="Across all valid pre-order payments"
           icon={<Banknote className="size-5" />}
-          tone="violet"
+          tone="dark"
           loading={loading}
         />
       </div>
 
+      {/* Next harvest strip */}
+      <div className="mt-5">
+        {loading ? (
+          <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <div className="size-16 shrink-0 animate-pulse rounded-2xl bg-muted sm:size-[4.5rem]" />
+            <div className="flex-1 space-y-2">
+              <div className="h-3 w-24 animate-pulse rounded-full bg-muted" />
+              <div className="h-5 w-2/3 animate-pulse rounded-full bg-muted" />
+              <div className="h-3 w-1/2 animate-pulse rounded-full bg-muted" />
+            </div>
+            <div className="hidden size-[4.5rem] shrink-0 animate-pulse rounded-2xl bg-muted sm:block" />
+          </div>
+        ) : nextHarvest ? (
+          <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+            <div className="flex min-w-0 items-center gap-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={nextHarvest.image}
+                alt={nextHarvest.batchTitle}
+                className="size-16 shrink-0 rounded-2xl object-cover ring-1 ring-border/70 sm:size-[4.5rem]"
+              />
+              <div className="min-w-0">
+                <p className="text-[0.65rem] font-bold tracking-[0.16em] text-primary uppercase">
+                  Next harvest
+                </p>
+                <Link
+                  href={`/batches/${nextHarvest.batchId}`}
+                  className="mt-0.5 line-clamp-1 font-heading text-lg leading-snug font-semibold text-foreground transition-colors hover:text-primary"
+                >
+                  {nextHarvest.batchTitle}
+                </Link>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formatNumber(nextHarvest.quantityKg)} kg from{" "}
+                  {nextHarvest.farmName || "your farm"} · harvest on{" "}
+                  {formatDate(nextHarvest.harvestDate)}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center sm:items-end">
+              <div className="flex size-[4.5rem] flex-col items-center justify-center rounded-2xl border border-[#f0dcb4] bg-[#fdf2df] text-center dark:border-amber-500/25 dark:bg-amber-500/10">
+                <span className="font-heading text-2xl leading-none font-bold text-[#a85f0c] dark:text-amber-300">
+                  {harvestDays <= 0 ? "Today" : harvestDays}
+                </span>
+                <span className="mt-1 text-[0.58rem] font-bold tracking-wide text-[#a85f0c]/80 uppercase dark:text-amber-200/80">
+                  {harvestDays <= 0
+                    ? "harvest day"
+                    : harvestDays === 1
+                      ? "day to go"
+                      : "days to go"}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-dashed border-border bg-card/70 p-4 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-3">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-leaf-soft text-primary">
+                <CalendarClock className="size-5" />
+              </span>
+              <div>
+                <p className="font-heading text-base font-semibold text-foreground">
+                  Nothing on the harvest calendar yet
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Pre-order an open batch and its harvest countdown will show up right here.
+                </p>
+              </div>
+            </div>
+            <Button
+              render={<Link href="/batches" />}
+              variant="outline"
+              size="sm"
+              className="rounded-full"
+            >
+              Find a harvest
+              <ArrowRight className="size-3.5" />
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Charts row 1: monthly spending + spending by crop */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <ChartPanel
+          title="Monthly spending"
+          subtitle="Paid pre-orders over the last 8 months. This month is highlighted in yellow."
+          loading={loading}
+        >
+          {totalMonthlySpending <= 0 ? (
+            <ChartEmpty
+              icon={BarChart3}
+              title="No paid pre-orders yet"
+              description="Your monthly spending chart will fill up as soon as you complete your first pre-order payment."
+            />
+          ) : (
+            <MonthlyBarChart data={monthlySpending} formatValue={formatTaka} />
+          )}
+        </ChartPanel>
+
+        <ChartPanel
+          title="Spending by crop"
+          subtitle="Hover or tap a slice to see the amount."
+          loading={loading}
+        >
+          {spendingByCrop.length === 0 ? (
+            <ChartEmpty
+              icon={PieChartIcon}
+              title="No spending to break down yet"
+              description="Once a pre-order payment is confirmed, your spend by crop shows up here."
+            />
+          ) : (
+            <DonutBreakdown
+              data={spendingByCrop}
+              centerLabel="Total spent"
+              formatValue={formatTaka}
+            />
+          )}
+        </ChartPanel>
+      </div>
+
+      {/* Charts row 2: orders by status + most bought crops | on the way to you */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
+          <ChartPanel
+            title="Orders by status"
+            subtitle={`${formatNumber(orders.length)} order${orders.length === 1 ? "" : "s"} in total`}
+            loading={loading}
+          >
+            {statusItems.length === 0 ? (
+              <ChartEmpty
+                icon={ListChecks}
+                title="No orders yet"
+                description="Your order status breakdown will appear after your first pre-order."
+              />
+            ) : (
+              <StatusBreakdown items={statusItems} />
+            )}
+          </ChartPanel>
+
+          <ChartPanel
+            title="Most bought crops"
+            subtitle="By kg across paid pre-orders."
+            loading={loading}
+          >
+            {mostBoughtCrops.length === 0 ? (
+              <ChartEmpty
+                icon={Sprout}
+                title="No harvests bought yet"
+                description="Paid pre-orders by crop will be ranked here in kilograms."
+              />
+            ) : (
+              <HorizontalBars data={mostBoughtCrops} />
+            )}
+          </ChartPanel>
+        </div>
+
+        <ChartPanel
+          title="On the way to you"
+          subtitle="Confirmed and dispatched pre-orders heading your way."
+          loading={loading}
+          action={<ChartActionLink href="/dashboard/user/orders">All orders</ChartActionLink>}
+        >
+          {onTheWayOrders.length === 0 ? (
+            <ChartEmpty
+              icon={Truck}
+              title="Nothing on the way yet"
+              description="Confirmed pre-orders will show their delivery progress here."
+              action={
+                <Button
+                  render={<Link href="/batches" />}
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                >
+                  Browse harvests
+                </Button>
+              }
+            />
+          ) : (
+            <OrderProgressList orders={onTheWayOrders} />
+          )}
+        </ChartPanel>
+      </div>
+
+      {/* Recent orders + quick links */}
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        {/* Recent orders */}
         <Panel className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div>
@@ -198,68 +517,7 @@ export default function UserOverviewPage() {
           )}
         </Panel>
 
-        {/* Side column */}
         <div className="space-y-5">
-          {/* Next harvest card */}
-          <div className="relative overflow-hidden rounded-2xl bg-[#12301f] p-5 text-emerald-50 shadow-sm">
-            <div className="pointer-events-none absolute inset-0 bg-dot-pattern opacity-20" />
-            <div className="pointer-events-none absolute -top-10 -right-10 size-36 rounded-full bg-[#e79a2d]/25 blur-2xl" />
-            <div className="relative">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[0.65rem] font-bold tracking-wide text-[#f6c16a] uppercase ring-1 ring-white/15">
-                <CalendarClock className="size-3" />
-                Next harvest
-              </span>
-              {loading ? (
-                <div className="mt-4 space-y-2">
-                  <div className="h-5 w-3/4 animate-pulse rounded bg-white/15" />
-                  <div className="h-3.5 w-1/2 animate-pulse rounded bg-white/10" />
-                </div>
-              ) : nextHarvest ? (
-                <>
-                  <p className="mt-3 font-heading text-lg leading-snug font-semibold text-white">
-                    {nextHarvest.batchTitle}
-                  </p>
-                  <p className="mt-1 text-xs text-emerald-50/70">
-                    From {nextHarvest.farmName} · {nextHarvest.deliveryDistrict}
-                  </p>
-                  <p className="mt-4 font-heading text-2xl font-bold text-[#f6c16a]">
-                    {formatDate(nextHarvest.harvestDate)}
-                  </p>
-                  <p className="mt-1 text-xs text-emerald-50/70">
-                    {formatNumber(nextHarvest.quantityKg)} kg reserved for you
-                  </p>
-                  <Button
-                    render={<Link href="/dashboard/user/orders" />}
-                    variant="outline"
-                    size="sm"
-                    className="mt-4 rounded-full border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                  >
-                    Track my order
-                    <ArrowRight className="size-3.5" />
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <p className="mt-3 font-heading text-lg leading-snug font-semibold text-white">
-                    Nothing on the harvest calendar yet
-                  </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-emerald-50/70">
-                    Pre-order an open batch and its harvest date will show up
-                    right here.
-                  </p>
-                  <Button
-                    render={<Link href="/batches" />}
-                    size="sm"
-                    className="mt-4 rounded-full bg-[#f0a63a] text-[#2a1a03] hover:bg-[#f6b65c]"
-                  >
-                    Find a harvest
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Quick links */}
           <Panel className="p-2">
             {[
               {

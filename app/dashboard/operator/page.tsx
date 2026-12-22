@@ -6,10 +6,12 @@ import {
   ArrowRight,
   BadgeCheck,
   Banknote,
+  BarChart3,
   Clock,
   Hourglass,
   Leaf,
   PackageOpen,
+  PieChart as PieChartIcon,
   PlusCircle,
   RefreshCw,
   ShieldAlert,
@@ -21,6 +23,16 @@ import {
 
 import { EmptyState } from "@/components/empty-state";
 import { BatchStatusBadge } from "@/components/status-badge";
+import {
+  ChartEmpty,
+  ChartPanel,
+  DonutBreakdown,
+  HorizontalBars,
+  MonthlyBarChart,
+  OpenBatchesGrid,
+  formatTaka,
+  type MonthlyPoint,
+} from "@/components/dashboard/charts";
 import {
   PageHeader,
   Panel,
@@ -46,6 +58,16 @@ import {
 import type { AppUser, OperatorDashboardResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+function monthLabel(key: string, fallback: string) {
+  const [year, month] = String(key || "").split("-").map(Number);
+  if (!year || !month) return fallback;
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleString("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export default function OperatorOverviewPage() {
   const { user } = useDashboardUser();
   const { data, loading, error, reload } = useAsyncData<{
@@ -64,6 +86,37 @@ export default function OperatorOverviewPage() {
   const farmName = data?.profile?.farmName || user?.farmName || user?.name || "your farm";
   const stats = data?.dashboard.stats;
   const recentBatches = data?.dashboard.recentBatches ?? [];
+  const openBatches =
+    data?.dashboard.openBatches ?? recentBatches.filter((batch) => batch.status === "open");
+  const topBatches = (
+    data?.dashboard.topBatches ??
+    [...recentBatches]
+      .filter((batch) => (batch.soldKg ?? 0) > 0)
+      .sort((a, b) => (b.soldKg ?? 0) - (a.soldKg ?? 0))
+  ).slice(0, 6);
+
+  const monthlyRevenuePoints = React.useMemo<MonthlyPoint[]>(
+    () =>
+      (data?.dashboard.charts?.monthlyRevenue ?? []).map((row) => ({
+        label: row.label,
+        value: row.revenue,
+        highlight: row.isCurrent,
+        title: monthLabel(row.key, row.label),
+        sub: `${formatNumber(row.transactions)} valid payment${row.transactions === 1 ? "" : "s"}`,
+      })),
+    [data]
+  );
+
+  const revenueByCrop = React.useMemo(
+    () =>
+      (data?.dashboard.charts?.revenueByCrop ?? []).map((row) => ({
+        name: row.crop || "Other",
+        value: row.revenue,
+      })),
+    [data]
+  );
+
+  const totalMonthlyRevenue = monthlyRevenuePoints.reduce((sum, row) => sum + row.value, 0);
 
   return (
     <div>
@@ -206,9 +259,127 @@ export default function OperatorOverviewPage() {
           value={formatBDT(stats?.totalRevenue)}
           hint={`From ${formatNumber(stats?.validTransactions)} VALID payment transaction${stats?.validTransactions === 1 ? "" : "s"}`}
           icon={<Banknote className="size-5" />}
-          tone="violet"
+          tone="dark"
           loading={loading}
         />
+      </div>
+
+      {/* Charts row 1: monthly revenue + revenue by crop */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <ChartPanel
+          title="Monthly revenue"
+          subtitle="Valid payments on your batches over the last 8 months. This month is highlighted in yellow."
+          loading={loading}
+        >
+          {totalMonthlyRevenue <= 0 ? (
+            <ChartEmpty
+              icon={BarChart3}
+              title="No revenue in this period yet"
+              description="Monthly revenue will appear here as buyers complete payments on your batches."
+            />
+          ) : (
+            <MonthlyBarChart data={monthlyRevenuePoints} formatValue={formatTaka} />
+          )}
+        </ChartPanel>
+
+        <ChartPanel
+          title="Revenue by crop"
+          subtitle="Hover or tap a slice to see the amount."
+          loading={loading}
+        >
+          {revenueByCrop.length === 0 ? (
+            <ChartEmpty
+              icon={PieChartIcon}
+              title="No revenue to break down yet"
+              description="Once a payment is validated, your crop-wise revenue share shows up here."
+            />
+          ) : (
+            <DonutBreakdown
+              data={revenueByCrop}
+              centerLabel="Total revenue"
+              formatValue={formatTaka}
+            />
+          )}
+        </ChartPanel>
+      </div>
+
+      {/* Charts row 2: kg sold per batch + open batches */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.3fr)]">
+        <ChartPanel
+          title="Kg sold per batch"
+          subtitle="Top batches by booked kilograms."
+          loading={loading}
+        >
+          {topBatches.length === 0 ? (
+            <ChartEmpty
+              icon={Weight}
+              title="No kilograms sold yet"
+              description="Once buyers pre-order and pay for your batches, the top sellers will be ranked here."
+            />
+          ) : (
+            <HorizontalBars
+              data={topBatches.map((batch) => ({
+                label: batch.title,
+                value: Number(
+                  batch.soldKg ?? Math.max(0, Number(batch.totalKg) - Number(batch.availableKg))
+                ),
+              }))}
+            />
+          )}
+        </ChartPanel>
+
+        <ChartPanel
+          title="Open batches"
+          subtitle="How much of each batch is booked."
+          loading={loading}
+          action={
+            isVerified ? (
+              <Button
+                render={<Link href="/dashboard/operator/add-batch" />}
+                size="sm"
+                className="rounded-full bg-[#e79a2d] text-[#2a1a03] shadow-sm hover:bg-[#f0a63a]"
+              >
+                <PlusCircle className="size-3.5" />
+                Add a batch
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                disabled
+                className="rounded-full bg-[#e79a2d] text-[#2a1a03] opacity-60"
+              >
+                <PlusCircle className="size-3.5" />
+                Add a batch
+              </Button>
+            )
+          }
+        >
+          {openBatches.length === 0 ? (
+            <ChartEmpty
+              icon={Sprout}
+              title="No open batches right now"
+              description={
+                isVerified
+                  ? "List an upcoming harvest so buyers can start pre-ordering."
+                  : "Open batches will appear here once your account is verified and you list a harvest."
+              }
+              action={
+                isVerified ? (
+                  <Button
+                    render={<Link href="/dashboard/operator/add-batch" />}
+                    size="sm"
+                    className="rounded-full"
+                  >
+                    <PlusCircle className="size-3.5" />
+                    Add a batch
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <OpenBatchesGrid batches={openBatches} />
+          )}
+        </ChartPanel>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
