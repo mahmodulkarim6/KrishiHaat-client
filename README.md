@@ -259,7 +259,7 @@ The Express API enforces the same rules with `verifyToken`, `verifyUser`, `verif
 
 Checkout is initiated server-side and the total is **always calculated on the server** (`kg × price + delivery`). The default flow uses the **real SSLCommerz sandbox** (`PAYMENT_MODE=sslcommerz` with `SSLCOMMERZ_STORE_ID` / `SSLCOMMERZ_STORE_PASSWORD` in the server `.env`; sandbox defaults are `testbox` / `qwerty789`). The buyer is redirected to SSLCommerz EasyCheckout, then back to the API's success / fail / cancel callbacks, which validate the transaction with SSLCommerz before touching stock.
 
-If the SSLCommerz sandbox is unreachable from your network, the server also ships a **demo gateway** (`PAYMENT_MODE=mock`) at `/api/payments/mock-gateway?tranId=...`. It renders a KrishiHaat-branded checkout where you can pay, simulate a failure or cancel — useful for offline local testing. No real money moves in mock mode, and it returns `404` while `PAYMENT_MODE=sslcommerz`.
+For offline local testing the server also has a **development-only demo gateway** at `/api/payments/mock-gateway?tranId=...`, rendered when `PAYMENT_MODE=mock` is set explicitly. It shows a KrishiHaat-branded checkout where you can pay, simulate a failure or cancel. There is no automatic fallback to mock: without `PAYMENT_MODE=mock` (or whenever `NODE_ENV=production`) the server stays on `sslcommerz`, the mock route returns `404`, and the forgeable mock validation is never used.
 
 Stock is only decremented after a **VALID** payment using an atomic conditional update, guarded by an atomic order claim so duplicate callbacks can never decrement twice. If the batch sold out in the meantime, the payment is kept as VALID and the order becomes `cancelled` with payment status `refund_pending`; the buyer sees a dedicated refund-pending success page.
 
@@ -283,7 +283,7 @@ Stock is only decremented after a **VALID** payment using an atomic conditional 
 2. Add the deployed client URL to the server's `CLIENT_URL` (comma-separated list supported) so CORS and BetterAuth trusted origins allow it.
 3. Set `SERVER_URL` on the server to the deployed API URL — the SSLCommerz `success/fail/cancel` callback URLs are derived from it, and the gateway redirects the buyer's browser there after checkout without needing extra CORS origins.
 4. Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, `MONGODB_URI` and (optionally) Google keys in the client hosting dashboard. Payment (`SSLCOMMERZ_*`), AI (`GEMINI_API_KEY`) and image upload (`IMGBB_API_KEY`) credentials belong on the **server** only.
-5. Keep `PAYMENT_MODE=sslcommerz` with sandbox credentials for the graded demo; switch to `mock` only if the sandbox network is blocked.
+5. Set `NODE_ENV=production` on the deployed API and keep `PAYMENT_MODE=sslcommerz` with sandbox credentials for the graded demo. The mock gateway is development-only: with `NODE_ENV=production` it is always disabled, `PAYMENT_MODE=mock` is ignored, and a missing `PAYMENT_MODE` or missing SSLCommerz credentials never falls back to mock (payments simply fail closed).
 
 ---
 
