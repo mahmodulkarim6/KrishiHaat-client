@@ -21,15 +21,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { signUp } from "@/lib/auth-client";
-import { DISTRICTS, dashboardPathForRole } from "@/lib/constants";
+import { signUp, useSession } from "@/lib/auth-client";
+import { DISTRICTS, postAuthDestination } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 function safeCallback(value: string | null): string {
   if (!value) return "";
   try {
     const decoded = decodeURIComponent(value);
-    if (decoded.startsWith("/") && !decoded.startsWith("//")) return decoded;
+    if (decoded.startsWith("/") && !decoded.startsWith("//") && !decoded.includes("\\")) return decoded;
   } catch {
     // ignore malformed callback
   }
@@ -65,6 +65,19 @@ function RegisterForm() {
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [formError, setFormError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+
+  // Logged-in visitors who open /register go straight to their dashboard so
+  // an existing session is never confused with creating a new account.
+  const { data: session, isPending: sessionLoading } = useSession();
+  const signedInRole = (session?.user as { role?: string } | undefined)?.role;
+  const signedInDestination = session?.user
+    ? postAuthDestination(callbackUrl, signedInRole)
+    : "";
+
+  React.useEffect(() => {
+    if (sessionLoading || !signedInDestination) return;
+    router.replace(signedInDestination);
+  }, [sessionLoading, signedInDestination, router]);
 
   const passwordChecks = {
     length: password.length >= 6,
@@ -148,7 +161,7 @@ function RegisterForm() {
           ? "Operator account created! An admin will verify your farm soon."
           : "Welcome to KrishiHaat! Your buyer account is ready."
       );
-      const destination = callbackUrl || dashboardPathForRole(createdRole);
+      const destination = postAuthDestination(callbackUrl, createdRole);
       router.replace(destination);
       router.refresh();
     } catch {
@@ -157,6 +170,19 @@ function RegisterForm() {
       toast.error(message);
       setLoading(false);
     }
+  }
+
+  if (sessionLoading || signedInDestination) {
+    return (
+      <div className="flex h-[22rem] flex-col items-center justify-center gap-3 rounded-3xl border border-border bg-card p-6 text-center shadow-xl shadow-primary/5 sm:p-8">
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          {signedInDestination
+            ? "You are already logged in. Opening your dashboard..."
+            : "Checking your session..."}
+        </p>
+      </div>
+    );
   }
 
   const loginHref = callbackUrl

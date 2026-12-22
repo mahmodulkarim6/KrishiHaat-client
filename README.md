@@ -35,11 +35,12 @@ All demo accounts are created by `npm run seed` in the server project.
 | Operator (verified) | `operator@krishihaat.com` | `Operator@123` | Barind Mango Growers — can publish batches |
 | Operator (verified) | `farmer@krishihaat.com` | `Operator@123` | Sundarban Bee Collective |
 | Operator (verified) | `greendelta@krishihaat.com` | `Operator@123` | Green Delta Farmers |
+| Operator (verified) | `fisheries@krishihaat.com` | `Operator@123` | Meghna Fresh Fisheries |
 | Operator (unverified) | `newoperator@krishihaat.com` | `Operator@123` | Hill Tracts Growers — blocked until an admin verifies |
-| Buyer | `buyer@krishihaat.com` | `Buyer@123` | Nusrat Jahan — 17 demo orders |
-| Buyer | `tanvir@krishihaat.com` | `Buyer@123` | Tanvir Ahmed |
+| Buyer | `buyer@krishihaat.com` | `Buyer@123` | Nusrat Jahan — 14 demo orders |
+| Buyer | `tanvir@krishihaat.com` | `Buyer@123` | Tanvir Ahmed — 10 demo orders |
 
-The login page has one-tap **demo autofill** buttons for Buyer, Operator and Admin.
+The login page has one-tap **demo autofill** buttons for Buyer (`tanvir@krishihaat.com`), Operator (`operator@krishihaat.com`) and Admin (`admin@krishihaat.com`).
 
 ---
 
@@ -60,7 +61,7 @@ The login page has one-tap **demo autofill** buttons for Buyer, Operator and Adm
 - Registration includes a 64-district dropdown, operator **Farm / Group Name**, password rules (min 6 chars, upper + lower case) and role selection between Buyer and Operator. Admin accounts can never be self-registered.
 - **Google sign-up** carries the chosen Buyer / Operator role through the OAuth flow (`additionalData.khSignupRole` → server-trusted OAuth state) and applies it only when a brand-new account is created. Existing accounts keep their stored role on later Google logins.
 - **Become an Operator**: buyers (including Google-registered buyers) can switch their own account to an unverified operator from `/dashboard/profile` by entering a farm / group name (`POST /api/users/become-operator`). An admin still verifies the farm before batches can be listed; admins cannot use this path.
-- Login respects `callbackUrl` but never sends a user into another role's dashboard — it falls back to their own dashboard.
+- Login respects `callbackUrl` but never sends a user into another role's dashboard — it falls back to their own dashboard. Already signed-in users who open `/login` or `/register` are redirected to their dashboard (or a role-safe `callbackUrl`) instead of seeing the form again.
 - Shared `/dashboard/profile` page lets every role update name, photo (upload or URL), phone, district, address and (operators only) farm name. Changes appear in the navbar and dashboard top bar immediately, without logging out.
 
 ### Buyer dashboard
@@ -182,7 +183,7 @@ npm run dev                  # http://localhost:3000
 
 ## Environment variables
 
-Create `.env.local` in `KrishiHaat-client`:
+Create `.env.local` in `KrishiHaat-client` (Next.js also reads `.env`; every `.env*` file except `.env.example` is git-ignored):
 
 ```env
 BETTER_AUTH_SECRET=replace_with_a_long_random_secret

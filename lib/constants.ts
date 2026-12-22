@@ -96,6 +96,30 @@ export function dashboardPathForRole(role?: string | null): string {
   return "/dashboard/user";
 }
 
+/**
+ * Where to send a signed-in user: the page they were trying to open when it
+ * is safe for their role, otherwise their own role's dashboard. Prevents a
+ * login callback for another role's dashboard (e.g. an operator opening
+ * `/dashboard/admin`) from landing on the Forbidden screen.
+ */
+export function postAuthDestination(
+  callbackUrl: string | null | undefined,
+  role?: string | null
+): string {
+  const fallback = dashboardPathForRole(role);
+  if (!callbackUrl || !callbackUrl.startsWith("/") || callbackUrl.startsWith("//") || callbackUrl.includes("\\")) {
+    return fallback;
+  }
+  if (callbackUrl.startsWith("/dashboard")) {
+    const section = callbackUrl.split("/")[2] || "";
+    const ownSection = fallback.split("/")[2];
+    if (["user", "operator", "admin"].includes(section) && section !== ownSection) {
+      return fallback;
+    }
+  }
+  return callbackUrl;
+}
+
 export function roleLabel(role?: string | null): string {
   if (role === "admin") return "Admin";
   if (role === "operator") return "Operator";

@@ -230,7 +230,7 @@ export default function UserOverviewPage() {
         <StatCard
           label="Active Orders"
           value={formatNumber(stats?.activeOrders)}
-          hint="Pending, confirmed or on the way"
+          hint="Confirmed or on the way to you"
           icon={<Truck className="size-5" />}
           tone="amber"
           loading={loading}

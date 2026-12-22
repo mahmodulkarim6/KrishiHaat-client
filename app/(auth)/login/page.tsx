@@ -18,14 +18,14 @@ import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { signIn } from "@/lib/auth-client";
-import { dashboardPathForRole } from "@/lib/constants";
+import { signIn, useSession } from "@/lib/auth-client";
+import { postAuthDestination } from "@/lib/constants";
 
 function safeCallback(value: string | null): string {
   if (!value) return "";
   try {
     const decoded = decodeURIComponent(value);
-    if (decoded.startsWith("/") && !decoded.startsWith("//")) return decoded;
+    if (decoded.startsWith("/") && !decoded.startsWith("//") && !decoded.includes("\\")) return decoded;
   } catch {
     // ignore malformed callback
   }
@@ -47,7 +47,7 @@ function friendlyAuthError(message?: string, code?: string): string {
 }
 
 const DEMO_ACCOUNTS = [
-  { label: "Buyer", email: "buyer@krishihaat.com", password: "Buyer@123", tone: "bg-leaf-soft text-primary" },
+  { label: "Buyer", email: "tanvir@krishihaat.com", password: "Buyer@123", tone: "bg-leaf-soft text-primary" },
   { label: "Operator", email: "operator@krishihaat.com", password: "Operator@123", tone: "bg-[#fbe9cd] text-[#8a4b08] dark:bg-amber-500/15 dark:text-amber-300" },
   { label: "Admin", email: "admin@krishihaat.com", password: "Admin@123", tone: "bg-secondary text-secondary-foreground" },
 ];
@@ -63,6 +63,19 @@ function LoginForm() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+
+  // Logged-in visitors who open /login go straight to their dashboard (or
+  // back to the page they were trying to open, when it belongs to their role).
+  const { data: session, isPending: sessionLoading } = useSession();
+  const signedInRole = (session?.user as { role?: string } | undefined)?.role;
+  const signedInDestination = session?.user
+    ? postAuthDestination(callbackUrl, signedInRole)
+    : "";
+
+  React.useEffect(() => {
+    if (sessionLoading || !signedInDestination) return;
+    router.replace(signedInDestination);
+  }, [sessionLoading, signedInDestination, router]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,13 +116,7 @@ function LoginForm() {
       // otherwise land on the dashboard for the signed-in role instead of a
       // Forbidden screen. A full navigation guarantees the fresh session
       // cookie is visible to every dashboard guard on first render.
-      let destination = callbackUrl || dashboardPathForRole(role);
-      if (callbackUrl.startsWith("/dashboard")) {
-        const section = callbackUrl.split("/")[2] || "";
-        if (["user", "operator", "admin"].includes(section) && section !== role) {
-          destination = dashboardPathForRole(role);
-        }
-      }
+      const destination = postAuthDestination(callbackUrl, role);
       router.prefetch?.(destination);
       window.location.assign(destination);
     } catch {
@@ -118,6 +125,19 @@ function LoginForm() {
       toast.error(message);
       setLoading(false);
     }
+  }
+
+  if (sessionLoading || signedInDestination) {
+    return (
+      <div className="flex h-[22rem] flex-col items-center justify-center gap-3 rounded-3xl border border-border bg-card p-6 text-center shadow-xl shadow-primary/5 sm:p-8">
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">
+          {signedInDestination
+            ? "You are already logged in. Opening your dashboard..."
+            : "Checking your session..."}
+        </p>
+      </div>
+    );
   }
 
   const registerHref = callbackUrl
@@ -262,7 +282,7 @@ function LoginForm() {
             ))}
           </div>
           <p className="mt-2 text-center text-[0.68rem] text-muted-foreground">
-            buyer@krishihaat.com · operator@krishihaat.com · admin@krishihaat.com
+            tanvir@krishihaat.com · operator@krishihaat.com · admin@krishihaat.com
           </p>
         </div>
       </div>
