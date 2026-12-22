@@ -64,7 +64,7 @@ The login page has one-tap **demo autofill** buttons for Buyer, Operator and Adm
 - Shared `/dashboard/profile` page lets every role update name, photo (upload or URL), phone, district, address and (operators only) farm name. Changes appear in the navbar and dashboard top bar immediately, without logging out.
 
 ### Buyer dashboard
-- Overview stats: total orders, active orders, total kg purchased, total spent (highlighted dark-green tile), next-harvest countdown strip and recent orders.
+- Overview stats: total orders, active orders, total kg purchased, total spent, next-harvest countdown strip and recent orders.
 - Overview analytics (derived from the buyer's own `/orders/my` data):
   - **Monthly spending** — Recharts bar chart for the last 8 months, current month highlighted in amber, with tooltip totals.
   - **Spending by crop** — interactive donut with centre total and legend rows (crop, amount, share %); crops beyond the top 5 are grouped as "Other crops".
@@ -76,12 +76,13 @@ The login page has one-tap **demo autofill** buttons for Buyer, Operator and Adm
 
 ### Operator dashboard
 - Verification banner and a gated Add Batch page until an admin verifies the account.
-- MongoDB aggregation stats: total batches, open batches, total kg sold and total revenue from VALID payments (highlighted dark-green tile with gold value).
+- MongoDB aggregation stats: total batches, open batches, total kg sold and total revenue from VALID payments.
 - Overview analytics from `GET /api/operator/dashboard` (`charts`, `topBatches`, `openBatches`):
   - **Monthly revenue** — Recharts bar chart for the last 8 months from VALID payments, current month highlighted in amber.
   - **Revenue by crop** — interactive donut with centre total and legend rows (crop, revenue, share %).
   - **Kg sold per batch** — horizontal progress bars for the top batches by booked kilograms.
-  - **Open batches** — booking progress cards (harvest date, price/kg, booked vs left bar, Sold out badge) with an amber "Add a batch" action.
+  - **Open batches** — booking progress cards (harvest date, price/kg, booked vs left bar, Sold out badge) with the standard primary "Add a batch" action.
+- All dashboard charts reuse the site's existing theme colours (`--chart-1..5` tokens for donuts/bars, `primary → #e79a2d` progress fill from the batch cards, existing status badge colours), so light and dark modes stay consistent with the rest of KrishiHaat.
 - Add Batch form: active crops only, future harvest date, positive numbers, read-only operator identity, automatic `availableKg = totalKg` and `status = open`. Cover image can be uploaded from the device (JPG/PNG/WEBP/GIF, max 5 MB) or pasted as a URL.
 - AI description writer and AI price suggestion buttons (graceful "not configured" message when no Gemini key is present).
 - My Batches table/cards with edit (open batches only, total kg cannot drop below sold kg), delete (only when there are no confirmed orders), and lifecycle buttons with confirmation modals:

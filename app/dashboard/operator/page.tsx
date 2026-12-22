@@ -259,7 +259,7 @@ export default function OperatorOverviewPage() {
           value={formatBDT(stats?.totalRevenue)}
           hint={`From ${formatNumber(stats?.validTransactions)} VALID payment transaction${stats?.validTransactions === 1 ? "" : "s"}`}
           icon={<Banknote className="size-5" />}
-          tone="dark"
+          tone="violet"
           loading={loading}
         />
       </div>
@@ -337,17 +337,13 @@ export default function OperatorOverviewPage() {
               <Button
                 render={<Link href="/dashboard/operator/add-batch" />}
                 size="sm"
-                className="rounded-full bg-[#e79a2d] text-[#2a1a03] shadow-sm hover:bg-[#f0a63a]"
+                className="rounded-full shadow-sm shadow-primary/20"
               >
                 <PlusCircle className="size-3.5" />
                 Add a batch
               </Button>
             ) : (
-              <Button
-                size="sm"
-                disabled
-                className="rounded-full bg-[#e79a2d] text-[#2a1a03] opacity-60"
-              >
+              <Button size="sm" disabled className="rounded-full">
                 <PlusCircle className="size-3.5" />
                 Add a batch
               </Button>

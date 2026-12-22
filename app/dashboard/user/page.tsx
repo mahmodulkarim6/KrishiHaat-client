@@ -46,13 +46,14 @@ import {
 import type { OrderStatus, UserOrdersResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+/** Status colours come from the site's chart palette (`--chart-*` tokens). */
 const STATUS_META: Record<OrderStatus, { label: string; color: string }> = {
-  pending: { label: "Pending", color: "#b9a67a" },
-  confirmed: { label: "Confirmed", color: "#e79a2d" },
-  dispatched: { label: "Dispatched", color: "#2f7fae" },
-  delivered: { label: "Delivered", color: "#2f7d4f" },
+  pending: { label: "Pending", color: "var(--chart-5)" },
+  confirmed: { label: "Confirmed", color: "var(--chart-2)" },
+  dispatched: { label: "Dispatched", color: "var(--chart-3)" },
+  delivered: { label: "Delivered", color: "var(--chart-1)" },
   cancelled: { label: "Cancelled", color: "#c9563c" },
-  failed: { label: "Failed", color: "#9aa59c" },
+  failed: { label: "Failed", color: "var(--muted-foreground)" },
 };
 
 const STATUS_ORDER: OrderStatus[] = [
@@ -247,7 +248,7 @@ export default function UserOverviewPage() {
           value={formatBDT(stats?.totalSpent)}
           hint="Across all valid pre-order payments"
           icon={<Banknote className="size-5" />}
-          tone="dark"
+          tone="violet"
           loading={loading}
         />
       </div>
@@ -291,11 +292,11 @@ export default function UserOverviewPage() {
               </div>
             </div>
             <div className="flex shrink-0 items-center sm:items-end">
-              <div className="flex size-[4.5rem] flex-col items-center justify-center rounded-2xl border border-[#f0dcb4] bg-[#fdf2df] text-center dark:border-amber-500/25 dark:bg-amber-500/10">
-                <span className="font-heading text-2xl leading-none font-bold text-[#a85f0c] dark:text-amber-300">
+              <div className="flex size-[4.5rem] flex-col items-center justify-center rounded-2xl border border-[#ecd4ac] bg-[#fbe9cd] text-center dark:border-amber-500/25 dark:bg-amber-500/15">
+                <span className="font-heading text-2xl leading-none font-bold text-[#8a4b08] dark:text-amber-300">
                   {harvestDays <= 0 ? "Today" : harvestDays}
                 </span>
-                <span className="mt-1 text-[0.58rem] font-bold tracking-wide text-[#a85f0c]/80 uppercase dark:text-amber-200/80">
+                <span className="mt-1 text-[0.58rem] font-bold tracking-wide text-[#8a4b08]/80 uppercase dark:text-amber-200/80">
                   {harvestDays <= 0
                     ? "harvest day"
                     : harvestDays === 1

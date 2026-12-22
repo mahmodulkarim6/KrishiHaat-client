@@ -25,26 +25,27 @@ import { cn } from "@/lib/utils";
 /*                              Palette & formatters                          */
 /* -------------------------------------------------------------------------- */
 
-/** Warm, earthy donut palette that matches the site's leaf / amber / clay theme. */
+/**
+ * Same chart palette as the admin analytics (`CHART_COLORS` in admin-charts),
+ * driven by the site's `--chart-1..5` theme tokens so light/dark modes adapt.
+ */
 export const DONUT_COLORS = [
-  "#a8672f",
-  "#e79a2d",
-  "#2f7fae",
-  "#7a5ea8",
-  "#2f7d4f",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
   "#c9563c",
-  "#d9b44a",
-  "#6f9f5d",
 ];
 
+/** Monthly bars: site leaf green for past months, theme amber for the current month. */
 export const BAR_COLORS = {
-  past: "#2f7d4f",
-  current: "#e79a2d",
+  past: "var(--chart-1)",
+  current: "var(--chart-2)",
 };
 
-const BAR_GRADIENT = "linear-gradient(90deg, #9a5f2c 0%, #d99a3a 55%, #efb547 100%)";
-const BATCH_GRADIENT = "linear-gradient(90deg, #d99a3a 0%, #efb547 100%)";
-const BATCH_SOLDOUT_GRADIENT = "linear-gradient(90deg, #8a5426 0%, #b97a34 100%)";
+/** Matches the pre-order progress fill used on batch cards. */
+const PROGRESS_FILL = "bg-gradient-to-r from-primary to-[#e79a2d]";
 
 /** Full taka amount, e.g. ৳30,450 */
 export function formatTaka(value: number) {
@@ -489,8 +490,11 @@ export function HorizontalBars({
             </div>
             <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full transition-[width] duration-700 ease-out"
-                style={{ width: `${width}%`, background: BAR_GRADIENT }}
+                className={cn(
+                  "h-full rounded-full transition-[width] duration-700 ease-out",
+                  PROGRESS_FILL
+                )}
+                style={{ width: `${width}%` }}
               />
             </div>
           </li>
@@ -592,21 +596,21 @@ export function OpenBatchesGrid({ batches }: { batches: Batch[] }) {
                 {batch.title}
               </p>
               {soldOut ? (
-                <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[0.58rem] font-bold tracking-wide text-primary-foreground uppercase">
-                  Sold out
+                <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[0.58rem] font-bold tracking-wide text-white uppercase">
+                  Sold Out
                 </span>
               ) : null}
             </div>
             <p className="mt-1 text-[0.68rem] text-muted-foreground">
               Harvest {formatDate(batch.harvestDate)} · {formatTaka(batch.pricePerKg)}/kg
             </p>
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-background/80 ring-1 ring-border/60">
+            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full transition-[width] duration-700 ease-out"
-                style={{
-                  width: `${soldOut ? 100 : percent}%`,
-                  background: soldOut ? BATCH_SOLDOUT_GRADIENT : BATCH_GRADIENT,
-                }}
+                className={cn(
+                  "h-full rounded-full transition-[width] duration-700 ease-out",
+                  soldOut ? "bg-destructive" : PROGRESS_FILL
+                )}
+                style={{ width: `${Math.max(soldOut ? 100 : percent, percent > 0 ? 3 : 0)}%` }}
               />
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[0.68rem] text-muted-foreground">
