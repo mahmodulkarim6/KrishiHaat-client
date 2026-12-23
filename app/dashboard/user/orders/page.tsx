@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   CalendarClock,
+  Download,
   ExternalLink,
   Loader2,
   MessageSquarePlus,
@@ -50,10 +51,24 @@ import {
   formatDateTime,
   formatNumber,
 } from "@/lib/constants";
+import { downloadOrderInvoice } from "@/lib/invoice";
 import type { Order, UserOrdersResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Filter = (typeof ORDER_STATUS_FILTERS)[number];
+
+const INVOICE_ORDER_STATUSES: Order["status"][] = [
+  "confirmed",
+  "dispatched",
+  "delivered",
+];
+
+function canDownloadInvoice(order: Order) {
+  return (
+    order.paymentStatus === "paid" &&
+    INVOICE_ORDER_STATUSES.includes(order.status)
+  );
+}
 
 function countForFilter(orders: Order[], filter: Filter) {
   if (filter === "All") return orders.length;
@@ -71,6 +86,7 @@ export default function UserOrdersPage() {
   const [hoverRating, setHoverRating] = React.useState(0);
   const [reviewText, setReviewText] = React.useState("");
   const [submittingReview, setSubmittingReview] = React.useState(false);
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = React.useState<string | null>(null);
 
   const orders = data?.orders ?? [];
   const filteredOrders =
@@ -126,6 +142,19 @@ export default function UserOrdersPage() {
     }
   }
 
+  async function handleDownloadInvoice(order: Order) {
+    if (downloadingInvoiceId) return;
+    setDownloadingInvoiceId(order._id);
+    try {
+      const filename = await downloadOrderInvoice(order._id, order.tranId);
+      toast.success(`Invoice downloaded: ${filename}`);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setDownloadingInvoiceId(null);
+    }
+  }
+
   const stats = data?.stats;
 
   return (
@@ -133,7 +162,7 @@ export default function UserOrdersPage() {
       <PageHeader
         eyebrow="Buyer Dashboard"
         title="My Orders"
-        description="Track every harvest pre-order from confirmation to doorstep delivery."
+        description="Track every harvest pre-order from confirmation to doorstep delivery — download a PDF invoice for any paid order."
         actions={
           <>
             <Button variant="outline" onClick={reload} disabled={loading} className="rounded-full">
@@ -279,6 +308,7 @@ export default function UserOrdersPage() {
                       order.status === "delivered" &&
                       order.paymentStatus === "paid" &&
                       !order.rating;
+                    const invoiceAvailable = canDownloadInvoice(order);
                     return (
                       <TableRow key={order._id}>
                         <TableCell className="max-w-[19rem] py-3.5 pl-5">
@@ -331,29 +361,50 @@ export default function UserOrdersPage() {
                           {formatDateTime(order.createdAt)}
                         </TableCell>
                         <TableCell className="pr-5 text-right">
-                          {canReview ? (
-                            <Button
-                              size="sm"
-                              onClick={() => openReview(order)}
-                              className="rounded-full"
-                            >
-                              <MessageSquarePlus className="size-3.5" />
-                              Write review
-                            </Button>
-                          ) : order.rating ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
-                              <Star className="size-3.5 fill-[#e79a2d] text-[#e79a2d]" />
-                              {order.rating}.0 reviewed
-                            </span>
-                          ) : (
-                            <Link
-                              href={`/batches/${order.batchId}`}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
-                            >
-                              View batch
-                              <ExternalLink className="size-3" />
-                            </Link>
-                          )}
+                          <div className="flex flex-col items-end gap-1.5">
+                            {canReview ? (
+                              <Button
+                                size="sm"
+                                onClick={() => openReview(order)}
+                                className="rounded-full"
+                              >
+                                <MessageSquarePlus className="size-3.5" />
+                                Write review
+                              </Button>
+                            ) : order.rating ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                                <Star className="size-3.5 fill-[#e79a2d] text-[#e79a2d]" />
+                                {order.rating}.0 reviewed
+                              </span>
+                            ) : (
+                              <Link
+                                href={`/batches/${order.batchId}`}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                              >
+                                View batch
+                                <ExternalLink className="size-3" />
+                              </Link>
+                            )}
+                            {invoiceAvailable && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleDownloadInvoice(order)}
+                                disabled={downloadingInvoiceId === order._id}
+                                aria-label={`Download invoice PDF for ${order.batchTitle}`}
+                                className="rounded-full"
+                              >
+                                {downloadingInvoiceId === order._id ? (
+                                  <Loader2 className="size-3.5 animate-spin" />
+                                ) : (
+                                  <Download className="size-3.5" />
+                                )}
+                                {downloadingInvoiceId === order._id
+                                  ? "Preparing..."
+                                  : "Download invoice"}
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -369,6 +420,7 @@ export default function UserOrdersPage() {
                   order.status === "delivered" &&
                   order.paymentStatus === "paid" &&
                   !order.rating;
+                const invoiceAvailable = canDownloadInvoice(order);
                 return (
                   <li key={order._id} className="p-4">
                     <div className="flex items-start gap-3">
@@ -400,15 +452,38 @@ export default function UserOrdersPage() {
                         {formatDateTime(order.createdAt)}
                       </span>
                     </div>
-                    {canReview && (
-                      <Button
-                        size="sm"
-                        onClick={() => openReview(order)}
-                        className="mt-3 w-full rounded-full"
-                      >
-                        <MessageSquarePlus className="size-3.5" />
-                        Write a review
-                      </Button>
+                    {(canReview || invoiceAvailable) && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {canReview && (
+                          <Button
+                            size="sm"
+                            onClick={() => openReview(order)}
+                            className="flex-1 rounded-full"
+                          >
+                            <MessageSquarePlus className="size-3.5" />
+                            Write a review
+                          </Button>
+                        )}
+                        {invoiceAvailable && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleDownloadInvoice(order)}
+                            disabled={downloadingInvoiceId === order._id}
+                            aria-label={`Download invoice PDF for ${order.batchTitle}`}
+                            className="flex-1 rounded-full"
+                          >
+                            {downloadingInvoiceId === order._id ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Download className="size-3.5" />
+                            )}
+                            {downloadingInvoiceId === order._id
+                              ? "Preparing..."
+                              : "Download invoice"}
+                          </Button>
+                        )}
+                      </div>
                     )}
                     {order.rating ? (
                       <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
