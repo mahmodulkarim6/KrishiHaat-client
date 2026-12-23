@@ -33,11 +33,9 @@ import type { Batch, BatchListResponse } from "@/lib/types";
 
 const HERO_IMAGES = {
   main: "https://images.unsplash.com/photo-1601493700631-2b16ec4b4716?w=1000&q=80",
-  honey:
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Dipper_stick_and_honey_in_a_jar.jpg/960px-Dipper_stick_and_honey_in_a_jar.jpg",
-  rice: "https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&q=80",
-  field:
-    "https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1400&q=80",
+  honey:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Dipper_stick_and_honey_in_a_jar.jpg/960px-Dipper_stick_and_honey_in_a_jar.jpg",
+  rice:"https://riadagestan.ru/storage/news/TC0Ukr3d9h8KmDWx5WPh.webp",
+  field:"https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1400&q=80",
 };
 
 const fadeUp = {
@@ -331,7 +329,7 @@ export function HomeView() {
               <motion.div
                 animate={{ y: [0, 9, 0] }}
                 transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
-                className="absolute -bottom-2 left-0 hidden w-28 -rotate-6 overflow-hidden rounded-2xl border-4 border-card shadow-xl sm:block lg:w-32"
+                className="absolute -bottom-11 left-0 hidden w-32 -rotate-6 overflow-hidden rounded-2xl border-4 border-card shadow-xl sm:block lg:w-34"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -345,7 +343,7 @@ export function HomeView() {
               <motion.div
                 animate={{ y: [0, -7, 0] }}
                 transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 0.3 }}
-                className="absolute bottom-10 -left-1 flex items-center gap-3 rounded-2xl border border-border bg-card/95 p-3 pr-4 shadow-xl backdrop-blur sm:left-0"
+                className="absolute -left-1 -rotate-4 flex items-center gap-3 rounded-2xl border border-border bg-card/95 p-3 pr-4 shadow-xl backdrop-blur sm:left-0"
               >
                 <span className="flex size-10 items-center justify-center rounded-xl bg-leaf-soft text-leaf">
                   <CalendarClock className="size-5" />
@@ -364,7 +362,7 @@ export function HomeView() {
               <motion.div
                 animate={{ y: [0, 8, 0] }}
                 transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut", delay: 0.9 }}
-                className="absolute top-1/2 -right-1 hidden items-center gap-2 rounded-2xl border border-border bg-card/95 px-3.5 py-2.5 shadow-xl backdrop-blur md:flex lg:-right-2"
+                className="absolute top-1/2 -right-1 hidden items-center gap-2 rounded-2xl border border-border bg-card/95 px-3.5 py-2.5 shadow-xl backdrop-blur md:flex lg:-right-25"
               >
                 <span className="flex size-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                   <ShieldCheck className="size-4" />
