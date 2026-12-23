@@ -2,8 +2,8 @@
 
 KrishiHaat is a harvest pre-order marketplace that connects **verified Bangladeshi farmer groups** with city families. Buyers reserve this season's harvest before it is picked, pay securely, and track every order from confirmation to doorstep delivery. Operators (farmers / farmer groups) publish harvest batches with real harvest dates and live availability, and admins keep the marketplace trustworthy by verifying operators and managing the crop catalog.
 
-- **Live site:** `https://krishihaat-client.vercel.app` _(replace with your deployed URL)_
-- **API server:** `https://krishihaat-server.onrender.com/api` _(replace with your deployed URL)_
+- **Live site:** `https://krishi-haat-client-vert.vercel.app`
+- **API server:** `https://krishihaat-server-mu.vercel.app/api`
 - **Server repository:** `../KrishiHaat-server`
 
 ---
