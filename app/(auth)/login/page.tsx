@@ -46,12 +46,6 @@ function friendlyAuthError(message?: string, code?: string): string {
   return message || "Could not sign you in. Please try again.";
 }
 
-const DEMO_ACCOUNTS = [
-  { label: "Buyer", email: "tanvir@krishihaat.com", password: "Buyer@123", tone: "bg-leaf-soft text-primary" },
-  { label: "Operator", email: "operator@krishihaat.com", password: "Operator@123", tone: "bg-[#fbe9cd] text-[#8a4b08] dark:bg-amber-500/15 dark:text-amber-300" },
-  { label: "Admin", email: "admin@krishihaat.com", password: "Admin@123", tone: "bg-secondary text-secondary-foreground" },
-];
-
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -112,10 +106,6 @@ function LoginForm() {
       const name = (data?.user as { name?: string } | undefined)?.name || "friend";
       toast.success(`Welcome back, ${name}!`);
 
-      // Use the callback when it belongs to this role (or is a public page);
-      // otherwise land on the dashboard for the signed-in role instead of a
-      // Forbidden screen. A full navigation guarantees the fresh session
-      // cookie is visible to every dashboard guard on first render.
       const destination = postAuthDestination(callbackUrl, role);
       router.prefetch?.(destination);
       window.location.assign(destination);
@@ -258,33 +248,6 @@ function LoginForm() {
             Create an account
           </Link>
         </p>
-
-        {/* Demo accounts helper */}
-        <div className="rounded-2xl border border-dashed border-border bg-muted/40 p-3.5">
-          <p className="text-center text-[0.7rem] font-semibold tracking-wide text-muted-foreground uppercase">
-            Demo accounts — tap to autofill
-          </p>
-          <div className="mt-2.5 grid grid-cols-3 gap-2">
-            {DEMO_ACCOUNTS.map((account) => (
-              <button
-                key={account.label}
-                type="button"
-                onClick={() => {
-                  setEmail(account.email);
-                  setPassword(account.password);
-                  setError(null);
-                }}
-                className={`rounded-xl px-2 py-2 text-xs font-bold transition-transform hover:-translate-y-0.5 ${account.tone}`}
-                title={`${account.email} / ${account.password}`}
-              >
-                {account.label}
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 text-center text-[0.68rem] text-muted-foreground">
-            tanvir@krishihaat.com · operator@krishihaat.com · admin@krishihaat.com
-          </p>
-        </div>
       </div>
     </div>
   );
