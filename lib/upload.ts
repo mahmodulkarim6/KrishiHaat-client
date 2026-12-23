@@ -1,6 +1,6 @@
 import { ApiError, apiFetch } from "./api";
 
-const MAX_IMAGE_MB = 5;
+const MAX_IMAGE_MB = 3;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 function readFileAsDataUrl(file: File): Promise<string> {

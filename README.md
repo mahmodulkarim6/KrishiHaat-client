@@ -84,7 +84,7 @@ The login page has one-tap **demo autofill** buttons for Buyer (`tanvir@krishiha
   - **Kg sold per batch** — horizontal progress bars for the top batches by booked kilograms.
   - **Open batches** — booking progress cards (harvest date, price/kg, booked vs left bar, Sold out badge) with the standard primary "Add a batch" action.
 - All dashboard charts reuse the site's existing theme colours (`--chart-1..5` tokens for donuts/bars, `primary → #e79a2d` progress fill from the batch cards, existing status badge colours), so light and dark modes stay consistent with the rest of KrishiHaat.
-- Add Batch form: active crops only, future harvest date, positive numbers, read-only operator identity, automatic `availableKg = totalKg` and `status = open`. Cover image can be uploaded from the device (JPG/PNG/WEBP/GIF, max 5 MB) or pasted as a URL.
+- Add Batch form: active crops only, future harvest date, positive numbers, read-only operator identity, automatic `availableKg = totalKg` and `status = open`. Cover image can be uploaded from the device (JPG/PNG/WEBP/GIF, max 3 MB) or pasted as a URL.
 - AI description writer and AI price suggestion buttons (graceful "not configured" message when no Gemini key is present).
 - My Batches table/cards with edit (open batches only, total kg cannot drop below sold kg), delete (only when there are no confirmed orders), and lifecycle buttons with confirmation modals:
   - `open → dispatched` (confirmed orders become dispatched)
@@ -109,7 +109,7 @@ The login page has one-tap **demo autofill** buttons for Buyer (`tanvir@krishiha
 
 ## Image uploads
 
-Operators (batch cover images), admins (crop images) and every role (profile photo) can upload an image from their device or paste a direct image URL. Uploads go to `POST /api/uploads/image` on the Express server, which forwards the base64 image to **ImgBB** and returns the hosted URL; the `IMGBB_API_KEY` stays on the server and is never exposed to the browser. Accepted formats are JPG, PNG, WEBP and GIF up to 5 MB.
+Operators (batch cover images), admins (crop images) and every role (profile photo) can upload an image from their device or paste a direct image URL. Uploads go to `POST /api/uploads/image` on the Express server, which forwards the base64 image to **ImgBB** and returns the hosted URL; the `IMGBB_API_KEY` stays on the server and is never exposed to the browser. Accepted formats are JPG, PNG, WEBP and GIF up to 3 MB. The 3 MB cap keeps the base64-encoded JSON body under Vercel's 4.5 MB Function request limit while that server is hosted on Vercel.
 
 If `IMGBB_API_KEY` is not set on the server, the upload button returns a friendly error toast while pasting a direct image URL continues to work.
 
@@ -140,7 +140,7 @@ If `GEMINI_API_KEY` is not set, the server returns a friendly 503 and the UI sho
 **Auth & data**
 - BetterAuth `1.7` with `@better-auth/mongo-adapter` and MongoDB
 - JWT plugin (EdDSA) — the client requests a short-lived JWT from `/api/auth/token` and sends it as `Authorization: Bearer <token>` to the Express API
-- Express + Mongoose API in the sibling `KrishiHaat-server` project
+- Express + Mongoose API in the sibling `KrishiHaat-server` project (Vercel serverless-ready via its Express framework, or any long-running Node host)
 - PDF invoices generated on demand by `pdfkit` in the Express API and saved as browser downloads from My Orders
 
 ---
@@ -283,11 +283,39 @@ Stock is only decremented after a **VALID** payment using an atomic conditional 
 
 ## Deployment notes
 
+### Vercel (client) + Vercel (server)
+
+1. **Deploy the API first** (`KrishiHaat-server`, also on Vercel — see the server README's *Deployment notes → Option A*). Keep `src/app.js` as the detected Express entrypoint; no build command is needed. Note its production URL, e.g. `https://<server>.vercel.app`.
+2. **Import `KrishiHaat-client` into Vercel**: Root Directory `./`, Framework Preset **Next.js**, branch `master`, install `npm install`, build `npm run build`. Add these Production environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `BETTER_AUTH_SECRET` | long random secret (for an existing Atlas DB, reuse the current local secret so existing encrypted BetterAuth data stays readable) |
+| `BETTER_AUTH_URL` | `https://<your-client>.vercel.app` (no trailing slash) |
+| `NEXT_PUBLIC_APP_URL` | `https://<your-client>.vercel.app` |
+| `NEXT_PUBLIC_API_URL` | `https://<your-server>.vercel.app/api` |
+| `MONGODB_URI` | the same MongoDB Atlas database the API uses |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | optional, only for Google login |
+| `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` | `true` only when both Google credentials are set |
+
+3. Deploy the client. Then go back to the server's Vercel project and make sure `CLIENT_URL` and `BETTER_AUTH_URL` both equal the final client URL (`https://<your-client>.vercel.app`), and `SERVER_URL` equals the final server URL. **Redeploy the server** after changing any environment variable.
+4. Add the deployed client domain in **Google Cloud → OAuth 2.0 Client → Authorized JavaScript origins** and **Authorized redirect URIs** (`https://<your-client>.vercel.app/api/auth/callback/google`), if Google login is enabled.
+5. Confirm MongoDB Atlas **Network Access** allows `0.0.0.0/0` (or Vercel's egress IPs), then verify on production: `/api/health`, login, `/batches`, operator batch creation, a test order, SSLCommerz sandbox callback and invoice download.
+
+Notes:
+
+- `BETTER_AUTH_URL` must be identical on the client and server, and `NEXT_PUBLIC_API_URL` must match the server's `SERVER_URL` + `/api`. A mismatch breaks JWT verification.
+- **Do not test auth on Vercel preview URLs** — the JWT issuer/audience are tied to the exact production URL. Use the production deployment.
+- `NEXT_PUBLIC_*` variables are inlined at build time, so **redeploy** after changing `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL` or `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
+- Server-only secrets — `SSLCOMMERZ_*`, `GEMINI_API_KEY`, `IMGBB_API_KEY` — belong on the **server** project only, never in the client. Never commit `.env` / `.env.local`.
+- The server README covers the full API env table, the `sin1` region, cold starts, Atlas access and the 3 MB image-upload cap (Vercel's 4.5 MB request-body limit).
+
+### Shared checklist
+
 1. Deploy the server first, then set `NEXT_PUBLIC_API_URL` to its `/api` URL.
-2. Add the deployed client URL to the server's `CLIENT_URL` (comma-separated list supported) so CORS and BetterAuth trusted origins allow it.
+2. Add the deployed client URL to the server's `CLIENT_URL` (comma-separated list supported) and `BETTER_AUTH_URL` so CORS and JWT verification allow it.
 3. Set `SERVER_URL` on the server to the deployed API URL — the SSLCommerz `success/fail/cancel` callback URLs are derived from it, and the gateway redirects the buyer's browser there after checkout without needing extra CORS origins.
-4. Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, `MONGODB_URI` and (optionally) Google keys in the client hosting dashboard. Payment (`SSLCOMMERZ_*`), AI (`GEMINI_API_KEY`) and image upload (`IMGBB_API_KEY`) credentials belong on the **server** only.
-5. Set `NODE_ENV=production` on the deployed API and keep `PAYMENT_MODE=sslcommerz` with sandbox credentials for the graded demo. The mock gateway is development-only: with `NODE_ENV=production` it is always disabled, `PAYMENT_MODE=mock` is ignored, and a missing `PAYMENT_MODE` or missing SSLCommerz credentials never falls back to mock (payments simply fail closed).
+4. Set `NODE_ENV=production` on the deployed API and keep `PAYMENT_MODE=sslcommerz` with sandbox credentials for the graded demo. The mock gateway is development-only: with `NODE_ENV=production` it is always disabled, `PAYMENT_MODE=mock` is ignored, and a missing `PAYMENT_MODE` or missing SSLCommerz credentials never falls back to mock (payments simply fail closed).
 
 ---
 
